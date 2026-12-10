@@ -1,16 +1,117 @@
-# Recall: a private study site for vocabulary from your PDFs
+<p align="center">
+  <img src="public/icons/icon-512.png" alt="Recall app icon" width="128" height="128">
+</p>
 
-Recall is a personal, Quizlet-style study website that runs entirely in your browser. Upload class notes, textbook
-chapters, or study guides as PDFs, review the terms and definitions it finds, and study them with flashcards,
-multiple-choice quizzes, written recall, and a matching game. A simple spaced-repetition schedule brings cards back
-before you forget them.
+<h1 align="center">Recall</h1>
 
-It is a static site: no server, no database service, no account, no API keys, and no subscription. It is built to be
-hosted for free on GitHub Pages.
+<p align="center">
+  <strong>Flashcards from your PDFs and notes</strong><br>
+  Education · Free · No account needed
+</p>
 
-Once deployed, the site for this repository lives at **https://aguin005.github.io/Flashcards/**.
+<p align="center">
+  <a href="https://aguin005.github.io/Flashcards/"><strong>Open Recall</strong></a> ·
+  <a href="#add-recall-to-your-home-screen">Add to Home Screen</a> ·
+  <a href="#full-feature-list">All features</a>
+</p>
 
-## Features
+## About this app
+
+Turn the notes you already have into flashcards in seconds. Drop in a PDF of class notes, a textbook chapter, or a
+study guide, or paste a vocabulary list, and Recall pulls out the terms and definitions for you. Check them over, then
+study with flashcards, quizzes, written answers, and a matching game. Spaced repetition brings each card back right
+before you would forget it.
+
+Everything happens on your device. There is no account to create, no subscription, and nothing to upload.
+
+**Make sets in seconds**
+- Import a PDF, and Recall finds terms and definitions in lists, tables, glossaries, and sentences.
+- Paste from Google Docs, Word, a website, or a spreadsheet, or open a .txt or .csv file.
+- Review every card before it is saved. Recall never makes up a definition, and it flags anything it is unsure about.
+- Scanned PDFs work too, with optional text recognition (English).
+
+**Study four ways**
+- **Flashcards:** tap to flip, swipe right if you know it, swipe left if you are still learning.
+- **Multiple choice:** instant feedback, then retry the questions you missed.
+- **Written recall:** type the answer. Likely typos are marked "close", and you decide whether they count.
+- **Match:** pair terms with definitions against the clock and beat your best time.
+
+**Remember it for longer**
+- Spaced repetition schedules each card anywhere from 10 minutes to 35 days out.
+- The Review Due page shows exactly what to study today.
+- Track your daily goal, study streak, accuracy, mastery for each set, and the terms you miss most.
+
+**Made for your phone**
+- Add it to your home screen, and it opens full screen like any other app.
+- Swipe gestures, large tap targets, and light and dark mode.
+
+**Private by design**
+- Your sets and progress stay in your browser. Export a backup file whenever you like, and import it on another device.
+
+### What's New
+
+**November 2026**
+- Paste text: paste notes or a vocabulary list, or open a .txt or .csv file, and review the cards before saving.
+- Copy terms: copy a whole set as two columns, ready for a spreadsheet or another flashcard app.
+- Phone friendly: swipe through flashcards, bigger buttons, and a Save bar that stays in reach.
+- Add to Home Screen: install Recall on your phone with its own icon.
+
+### App Privacy
+
+**Data Not Collected.** Recall has no accounts, analytics, ads, or server of its own. Your PDFs are read inside your
+browser, and your sets, progress, and history are saved in your browser's storage on your device. Nothing leaves
+your device unless you export a file yourself. GitHub Pages, which hosts the site, keeps standard web server logs
+such as IP addresses.
+
+### Information
+
+| | |
+| --- | --- |
+| **Category** | Education |
+| **Price** | Free, with no in-app purchases |
+| **Account** | Not needed |
+| **Compatibility** | iPhone and iPad with iOS 16 or later (Safari), Android (Chrome), and computers (Chrome, Edge, Firefox, or Safari) |
+| **Languages** | English |
+| **Internet** | Needed to open the app. Your data is stored on your device. |
+
+## Add Recall to your home screen
+
+Recall is a web app, so it is not in the App Store or Google Play. You add it straight from the website, and from then
+on it opens full screen from its own icon, like any other app.
+
+### iPhone and iPad
+
+1. Open **https://aguin005.github.io/Flashcards/** in Safari.
+2. Tap the **Share** button (the square with an arrow pointing up). On iOS 26, tap the **•••** button first, then **Share**.
+3. Scroll down the list and tap **Add to Home Screen**.
+4. If you see an **Open as Web App** switch, leave it on. Tap **Add**.
+
+Chrome on iPhone works too: tap the **Share** button in the address bar, then **Add to Home Screen**.
+
+### Android
+
+1. Open **https://aguin005.github.io/Flashcards/** in Chrome.
+2. Tap the **⋮** menu at the top right, then **Add to Home screen** or **Install app**.
+3. Tap **Install**.
+
+You can also open **Settings → Install on your phone** inside Recall and tap **Install app**. On Samsung Internet,
+tap the **≡** menu, then **Add page to → Home screen**.
+
+### Computer
+
+- **Chrome:** click the install icon at the right end of the address bar, or open the **⋮** menu and choose
+  **Cast, save, and share → Install page as app**.
+- **Edge:** open the **…** menu and choose **Apps → Install this site as an app**.
+- **Safari on a Mac** (Safari 17 or later): choose **File → Add to Dock**.
+
+### Good to know
+
+- On iPhone and iPad, the home screen app keeps its own storage, separate from Safari. If you already made sets in
+  Safari, go to **Settings → Export all data** there, then use **Import backup** inside the home screen app.
+- Deleting the home screen app on iPhone or iPad also deletes the sets saved in it, so export a backup first.
+- Recall needs an internet connection to open. Your sets and progress stay on your device either way.
+
+## Full feature list
 
 **PDF import**
 - Drag and drop or browse for a PDF. Text is extracted page by page with [PDF.js](https://mozilla.github.io/pdf.js/), with a progress bar and a cancel button.
