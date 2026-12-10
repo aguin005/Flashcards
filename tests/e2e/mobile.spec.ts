@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { createManualSet, importPdf, SPANISH, watchErrors } from './helpers';
+import { createManualSet, expect, importPdf, SPANISH, test, watchErrors } from './helpers';
 
 test.describe('Mobile layout', () => {
   test('bottom navigation works and pages do not scroll sideways', async ({ page }) => {
@@ -24,6 +23,25 @@ test.describe('Mobile layout', () => {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, `${mode} overflows horizontally`).toBeLessThanOrEqual(0);
     }
+    expect(errors).toEqual([]);
+  });
+
+  test('the streak chip and streak screens fit a phone', async ({ page }) => {
+    const errors = watchErrors(page);
+    await createManualSet(page, 'Spanish', SPANISH);
+    await page.goto('#/');
+    await expect(page.getByTestId('streak-card')).toBeVisible();
+    for (const path of ['#/', '#/streak']) {
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, `${path} overflows horizontally`).toBeLessThanOrEqual(0);
+    }
+    await page.goto('#/');
+    await page.getByTestId('streak-chip').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Streak' })).toBeVisible();
+    const chip = await page.getByTestId('streak-chip').boundingBox();
+    expect(chip!.height).toBeGreaterThanOrEqual(40);
     expect(errors).toEqual([]);
   });
 

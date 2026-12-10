@@ -15,6 +15,7 @@ const UploadPage = lazy(() => import('./pages/UploadPage'));
 const ImportReviewPage = lazy(() => import('./pages/ImportReviewPage'));
 const ReviewDuePage = lazy(() => import('./pages/ReviewDuePage'));
 const ProgressPage = lazy(() => import('./pages/ProgressPage'));
+const StreakPage = lazy(() => import('./pages/StreakPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const StudyPage = lazy(() => import('./pages/StudyPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
@@ -68,6 +69,7 @@ export function App() {
                   <Route path="upload/:importId" element={<ImportReviewPage />} />
                   <Route path="review" element={<ReviewDuePage />} />
                   <Route path="progress" element={<ProgressPage />} />
+                  <Route path="streak" element={<StreakPage />} />
                   <Route path="settings" element={<SettingsPage />} />
                   <Route path="*" element={<NotFoundPage />} />
                 </Route>

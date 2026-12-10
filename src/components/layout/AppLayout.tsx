@@ -9,6 +9,7 @@ import { useAppData } from '../../state/AppData';
 import { dueCards } from '../../lib/stats';
 import { cn } from '../../lib/utils';
 import { Spinner } from '../ui/primitives';
+import { StreakChip } from '../../features/streak/StreakParts';
 
 function useDueCount(): number {
   const { sets, progress } = useAppData();
@@ -115,6 +116,7 @@ function TopBar() {
         <div className="min-w-0 flex-1">
           <GlobalSearch />
         </div>
+        <StreakChip />
         <ThemeToggle />
         <NavLink
           to="/settings"

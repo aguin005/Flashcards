@@ -21,6 +21,7 @@ import { Button, buttonClass } from '../../components/ui/Button';
 import { Kbd, Panel, ProgressBar, Segmented, Switch } from '../../components/ui/primitives';
 import { StarButton } from '../../components/study-ui';
 import { toggleFullscreen } from '../../components/layout/FocusLayout';
+import { StreakCelebration } from '../streak/StreakCelebration';
 
 interface FlashState {
   /** Card ids in this round, in study order. */
@@ -237,6 +238,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
     const skipped = Math.max(0, total - knownCount - learningCount);
     return (
       <Panel className="animate-pop p-6 text-center sm:p-10" data-testid="flashcards-summary">
+        <StreakCelebration />
         <h2 className="text-2xl font-semibold text-slate-900 dark:text-white">
           {total === 0 ? 'No cards to study' : learningCount === 0 && knownCount > 0 ? 'Nice work!' : 'Round complete'}
         </h2>

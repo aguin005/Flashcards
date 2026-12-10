@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { fixture, importPdf, watchErrors } from './helpers';
+import { expect, fixture, importPdf, test, watchErrors } from './helpers';
 
 test.describe('PDF upload and vocabulary extraction', () => {
   test('extracts, edits, and saves vocabulary; the set survives a reload', async ({ page }) => {

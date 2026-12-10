@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { createManualSet, createSetFromPdf, SPANISH, watchErrors } from './helpers';
+import { createManualSet, createSetFromPdf, expect, SPANISH, test, watchErrors } from './helpers';
 
 const termFor = (definition: string) => SPANISH.find(([, d]) => d === definition.trim())![0];
 

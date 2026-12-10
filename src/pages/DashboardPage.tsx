@@ -6,7 +6,6 @@ import {
   CalendarCheck,
   ClipboardPaste,
   FileUp,
-  Flame,
   Layers,
   ListChecks,
   Plus,
@@ -21,7 +20,6 @@ import {
   masteryCounts,
   overallAccuracy,
   recentlyStudiedSets,
-  studyStreak,
   upcomingReviews,
 } from '../lib/stats';
 import { usePrefs } from '../lib/storage';
@@ -29,6 +27,7 @@ import { formatRelative, pluralize } from '../lib/utils';
 import { buttonClass } from '../components/ui/Button';
 import { Panel, ProgressBar } from '../components/ui/primitives';
 import { SetCard } from '../components/study-ui';
+import { StreakCard } from '../features/streak/StreakCard';
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -96,7 +95,6 @@ export function DashboardPage() {
   const due = useMemo(() => dueCards(sets, progress), [sets, progress]);
   const upcoming = useMemo(() => upcomingReviews(sets, progress), [sets, progress]);
   const today = useMemo(() => answersOnDay(sessions), [sessions]);
-  const streak = useMemo(() => studyStreak(sessions), [sessions]);
   const recent = useMemo(() => recentlyStudiedSets(sets, progress, 3), [sets, progress]);
   const lastStudied = useMemo(() => lastStudiedBySet(progress), [progress]);
   const counts = useMemo(() => masteryCounts(sets, progress), [sets, progress]);
@@ -130,7 +128,9 @@ export function DashboardPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <StreakCard dueCount={due.length} />
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Panel className="p-5 lg:col-span-2" data-testid="review-due-card">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -187,11 +187,6 @@ export function DashboardPage() {
             <span className="text-2xl font-semibold text-slate-900 dark:text-white">{today}</span> of {dailyGoal} cards
           </p>
           <ProgressBar value={goalPct} className="mt-2" label="Daily goal progress" tone={goalPct >= 1 ? 'green' : 'brand'} />
-          <p className="mt-4 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-            <Flame className={streak.studiedToday ? 'size-4 text-orange-500' : 'size-4 text-slate-400'} aria-hidden />
-            {streak.current > 0 ? `${pluralize(streak.current, 'day')} streak` : 'No streak yet'}
-            {!streak.studiedToday && streak.current > 0 && <span className="text-slate-400">· study today to keep it</span>}
-          </p>
           <Link to="/settings" className="-mb-2 inline-block py-2.5 text-xs font-medium text-brand-700 hover:underline dark:text-brand-300">
             Change daily goal
           </Link>

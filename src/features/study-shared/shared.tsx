@@ -7,6 +7,7 @@ import { isDifficult } from '../../lib/spaced-repetition';
 import { cn, pluralize } from '../../lib/utils';
 import { Button, buttonClass } from '../../components/ui/Button';
 import { Panel, ProgressBar, Segmented } from '../../components/ui/primitives';
+import { StreakCelebration } from '../streak/StreakCelebration';
 
 export type CardPool = 'all' | 'difficult';
 
@@ -141,6 +142,7 @@ export function ResultsPanel({
     pct === 100 ? 'Perfect score!' : pct >= 80 ? 'Great work!' : pct >= 60 ? 'Good progress.' : 'Keep practicing. Retry the ones you missed.';
   return (
     <div className="space-y-6" data-testid="results">
+      <StreakCelebration />
       <Panel className="animate-pop p-6 text-center sm:p-10">
         <div className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
           <Trophy className="size-7" aria-hidden />
