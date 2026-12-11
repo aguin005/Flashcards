@@ -9,7 +9,7 @@ import { setPrefs, usePrefs } from '../lib/storage';
 import { downloadFile, errorMessage, formatBytes, formatDate, pluralize } from '../lib/utils';
 import type { StoredFile, ThemePref } from '../types';
 import { Button } from '../components/ui/Button';
-import { Input, Kbd, Label, PageHeader, Panel, Segmented, Select } from '../components/ui/primitives';
+import { Input, Kbd, Label, PageHeader, Panel, Segmented, Select, Switch } from '../components/ui/primitives';
 import { Modal } from '../components/ui/Modal';
 import { useConfirm, useToast } from '../components/ui/feedback';
 import { pickFile } from '../features/sets/transfer';
@@ -127,6 +127,15 @@ export default function SettingsPage() {
                 { value: 'dark', label: 'Dark' },
                 { value: 'system', label: 'System' },
               ]}
+            />
+          </div>
+          <div className="mt-5 border-t border-slate-100 pt-5 dark:border-slate-800">
+            <Switch
+              id="reduce-transparency"
+              checked={prefs.reduceTransparency}
+              onChange={(reduceTransparency) => setPrefs({ reduceTransparency })}
+              label="Reduce transparency"
+              description="Use solid surfaces for the navigation bars, menus, and sheets instead of glass. Your device's reduce transparency and increase contrast settings do this too."
             />
           </div>
         </Section>

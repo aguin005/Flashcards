@@ -19,8 +19,8 @@ export default defineConfig({
     acceptDownloads: true,
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /mobile\.spec\.ts/ },
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /mobile\.spec\.ts/ },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /(mobile|glass)\.spec\.ts/ },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /(mobile|glass)\.spec\.ts/ },
   ],
   webServer: {
     command: `npm run build:pages && npx vite preview --port ${PORT} --strictPort --base ${BASE}`,

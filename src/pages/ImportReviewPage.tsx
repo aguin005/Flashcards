@@ -16,6 +16,7 @@ import { getImport, openStoredPdf, saveImport } from '../lib/imports';
 import { cn, normalizeText, errorMessage, pluralize, uid } from '../lib/utils';
 import { useAppData } from '../state/AppData';
 import { Button, buttonClass } from '../components/ui/Button';
+import { Glass, GlassButton } from '../components/glass/Glass';
 import { Badge, EmptyState, Input, Label, PageHeader, Panel, Segmented, Select, Spinner, Textarea } from '../components/ui/primitives';
 import { useConfirm, useToast } from '../components/ui/feedback';
 import { EntryRow } from '../features/pdf-import/EntryRow';
@@ -561,15 +562,25 @@ export default function ImportReviewPage() {
       </Panel>
 
       {entries.length > 0 && !savePanelVisible && (
-        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mt-4 animate-fade-in lg:bottom-4">
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
-            <span className="pl-1 text-sm text-slate-600 dark:text-slate-300">
-              <strong className="text-slate-900 dark:text-white">{selected.length}</strong> of {entries.length} selected
+        <div
+          data-chrome
+          className="glass-rise sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 mt-4 flex items-center justify-end gap-2 lg:bottom-4"
+        >
+          <Glass adaptive className="flex h-12 min-w-0 flex-1 items-center rounded-full px-5 text-sm text-(--glass-muted) sm:flex-none">
+            <span className="truncate">
+              <strong className="text-(--glass-fg)">{selected.length}</strong> of {entries.length} selected
             </span>
-            <Button onClick={save} loading={saving} icon={<Save className="size-4" />} data-testid="save-set-sticky">
-              Save {pluralize(selected.length, 'card')}
-            </Button>
-          </div>
+          </Glass>
+          <GlassButton
+            variant="tinted"
+            onClick={save}
+            loading={saving}
+            icon={<Save className="size-4" />}
+            data-testid="save-set-sticky"
+            className="h-12 px-5 text-sm"
+          >
+            Save {pluralize(selected.length, 'card')}
+          </GlassButton>
         </div>
       )}
     </div>

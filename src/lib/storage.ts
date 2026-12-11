@@ -18,6 +18,7 @@ export const DEFAULT_PREFS: Prefs = {
   writtenDirection: 'definition-to-term',
   matchPairs: 6,
   keepPdfCopies: true,
+  reduceTransparency: false,
 };
 
 export function readJSON<T>(key: string, fallback: T): T {
@@ -75,6 +76,7 @@ function sanitizePrefs(raw: Partial<Prefs> | null | undefined): Prefs {
   p.dailyGoal = Number.isFinite(p.dailyGoal) ? Math.min(500, Math.max(1, Math.round(p.dailyGoal))) : 20;
   p.matchPairs = [4, 6, 8].includes(p.matchPairs) ? p.matchPairs : 6;
   p.quizCount = Number.isFinite(p.quizCount) ? Math.max(1, Math.round(p.quizCount)) : 10;
+  p.reduceTransparency = p.reduceTransparency === true;
   return p;
 }
 
@@ -99,6 +101,12 @@ export function usePrefs(): Prefs {
 }
 
 // ---------- Theme ----------
+
+/** Solid surfaces instead of glass, from Settings > Appearance. */
+export function applyTransparency(reduce: boolean): void {
+  if (reduce) document.documentElement.dataset.glass = 'solid';
+  else delete document.documentElement.dataset.glass;
+}
 
 export function applyTheme(theme: Prefs['theme']): void {
   const dark =

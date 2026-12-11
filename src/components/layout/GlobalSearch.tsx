@@ -4,6 +4,7 @@ import { Library, Search } from 'lucide-react';
 import { useAppData } from '../../state/AppData';
 import { cn, pluralize } from '../../lib/utils';
 import { searchSets } from '../../lib/search';
+import { Glass } from '../glass/Glass';
 
 export function GlobalSearch() {
   const { sets } = useAppData();
@@ -56,7 +57,11 @@ export function GlobalSearch() {
 
   return (
     <div ref={rootRef} className="relative max-w-xl">
-      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
+      <Glass
+        adaptive
+        className="rounded-full focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-500"
+      >
+      <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-(--glass-muted)" aria-hidden />
       <input
         ref={inputRef}
         type="search"
@@ -88,20 +93,22 @@ export function GlobalSearch() {
             inputRef.current?.blur();
           }
         }}
-        className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 sm:pr-10 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 shadow-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+        className="h-12 w-full rounded-full bg-transparent pr-4 pl-10 text-base text-(--glass-fg) placeholder:text-(--glass-muted) focus:outline-none sm:pr-11 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
       />
-      <kbd className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded border border-slate-200 px-1.5 text-xs text-slate-400 sm:block dark:border-slate-700">
+      <kbd className="pointer-events-none absolute top-1/2 right-4 hidden -translate-y-1/2 rounded-md border border-current/25 px-1.5 text-xs text-(--glass-muted) sm:block">
         /
       </kbd>
+      </Glass>
       {showList && (
-        <div
+        <Glass
+          adaptive
           id={listId}
           role="listbox"
           aria-label="Search results"
-          className="absolute inset-x-0 top-12 z-40 animate-fade-in overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+          className="glass-morph absolute inset-x-0 top-14 z-40 origin-top rounded-[26px] p-1.5 max-sm:fixed max-sm:inset-x-3 max-sm:top-[calc(4rem+env(safe-area-inset-top))]"
         >
           {results.length === 0 ? (
-            <p className="px-3 py-3 text-sm text-slate-500">No study sets match “{query.trim()}”.</p>
+            <p className="px-3 py-3 text-sm text-(--glass-muted)">No study sets match “{query.trim()}”.</p>
           ) : (
             results.map((r, i) => (
               <button
@@ -112,14 +119,14 @@ export function GlobalSearch() {
                 onMouseEnter={() => setActive(i)}
                 onClick={() => go(`/sets/${r.set.id}`)}
                 className={cn(
-                  'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left',
-                  i === active ? 'bg-slate-100 dark:bg-slate-800' : '',
+                  'glass-item flex w-full items-center gap-3 rounded-[20px] px-3 py-2 text-left',
+                  i === active && 'bg-(--glass-hover)',
                 )}
               >
-                <Library className="size-4 shrink-0 text-brand-600 dark:text-brand-400" aria-hidden />
+                <Library className="size-4 shrink-0 text-(--glass-accent)" aria-hidden />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-slate-900 dark:text-white">{r.set.title}</span>
-                  <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                  <span className="block truncate text-sm font-medium text-(--glass-fg)">{r.set.title}</span>
+                  <span className="block truncate text-xs text-(--glass-muted)">
                     {pluralize(r.set.cards.length, 'card')}
                     {r.cardMatches > 0 && ` · ${pluralize(r.cardMatches, 'matching term')}`}
                   </span>
@@ -130,11 +137,11 @@ export function GlobalSearch() {
           <button
             type="button"
             onClick={() => go(`/sets?q=${encodeURIComponent(query.trim())}`)}
-            className="mt-1 w-full rounded-lg border-t border-slate-100 px-3 py-2 text-left text-xs font-medium text-brand-700 hover:bg-slate-50 dark:border-slate-800 dark:text-brand-300 dark:hover:bg-slate-800"
+            className="glass-item mt-1 w-full rounded-[20px] px-3 py-2.5 text-left text-xs font-semibold text-(--glass-active) hover:bg-(--glass-hover)"
           >
             See all results in My Study Sets
           </button>
-        </div>
+        </Glass>
       )}
     </div>
   );

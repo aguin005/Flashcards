@@ -205,10 +205,8 @@ export function StreakChip() {
       title={label}
       data-testid="streak-chip"
       className={cn(
-        'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold tabular-nums transition-colors',
-        lit
-          ? 'bg-orange-50 text-orange-700 hover:bg-orange-100 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-500/25'
-          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700',
+        'glass-item inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold tabular-nums hover:bg-(--glass-hover)',
+        lit ? 'text-(--glass-fg)' : 'text-(--glass-muted)',
       )}
     >
       <FlameMark lit={lit} className="size-5" />

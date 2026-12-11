@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Award, RotateCcw, Snowflake } from 'lucide-react';
 import { MILESTONES, nextMilestone, WIN_BACK_DAYS } from '../../lib/streak';
@@ -6,6 +6,7 @@ import { LS_PREFIX, readJSON, writeJSON } from '../../lib/storage';
 import { addDays, dayKey, pluralize } from '../../lib/utils';
 import { Button, buttonClass } from '../../components/ui/Button';
 import { ProgressBar } from '../../components/ui/primitives';
+import { SHEET_CLASS, useSheetRef } from '../../components/ui/Modal';
 import { FlameMark, WeekStrip } from './StreakParts';
 import { useStreak, useToday } from './useStreak';
 
@@ -20,7 +21,7 @@ export function StreakCelebration() {
   const streak = useStreak();
   const today = useToday();
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDialogElement>(null);
+  const [ref, setRef] = useSheetRef();
   const titleId = useId();
   const key = dayKey(today);
 
@@ -35,7 +36,7 @@ export function StreakCelebration() {
     if (!dialog) return;
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
-  }, [open]);
+  }, [open, ref]);
 
   const close = () => setOpen(false);
   const { current } = streak;
@@ -55,7 +56,7 @@ export function StreakCelebration() {
 
   return (
     <dialog
-      ref={ref}
+      ref={setRef}
       aria-labelledby={titleId}
       data-testid="streak-celebration"
       onCancel={(e) => {
@@ -65,7 +66,7 @@ export function StreakCelebration() {
       onClick={(e) => {
         if (e.target === ref.current) close();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-[2px] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      className={`${SHEET_CLASS} max-w-sm`}
     >
       {open && (
         <div className="flex max-h-[90dvh] flex-col overflow-y-auto px-5 pt-6 pb-5 text-center">

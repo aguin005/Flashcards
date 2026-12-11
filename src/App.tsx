@@ -4,7 +4,7 @@ import { AppLayout } from './components/layout/AppLayout';
 import { ConfirmProvider, ToastProvider } from './components/ui/feedback';
 import { Spinner } from './components/ui/primitives';
 import { AppDataProvider } from './state/AppData';
-import { applyTheme, usePrefs } from './lib/storage';
+import { applyTheme, applyTransparency, usePrefs } from './lib/storage';
 import { DashboardPage } from './pages/DashboardPage';
 
 // Route-level code splitting keeps the first load small; PDF.js is only fetched on the upload screens.
@@ -21,7 +21,8 @@ const StudyPage = lazy(() => import('./pages/StudyPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 function ThemeSync() {
-  const { theme } = usePrefs();
+  const { theme, reduceTransparency } = usePrefs();
+  useEffect(() => applyTransparency(reduceTransparency), [reduceTransparency]);
   useEffect(() => {
     applyTheme(theme);
     if (theme !== 'system') return;

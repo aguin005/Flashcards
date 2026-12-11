@@ -15,7 +15,7 @@ export function ThemeToggle() {
       onClick={() => setPrefs({ theme: next })}
       aria-label={`Theme: ${LABELS[theme]}. Switch to ${LABELS[next]}.`}
       title={`Theme: ${LABELS[theme]}`}
-      className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+      className="glass-item inline-flex size-10 shrink-0 items-center justify-center rounded-full text-(--glass-fg) hover:bg-(--glass-hover)"
     >
       <Icon className="size-5" />
     </button>
