@@ -256,7 +256,7 @@ export default function SetDetailPage() {
                 className="group rounded-2xl"
                 data-testid={`mode-${mode}`}
               >
-                <Panel className="flex h-full items-center gap-3 p-4 transition-shadow group-hover:shadow-md group-hover:ring-1 group-hover:ring-brand-200 dark:group-hover:ring-brand-800">
+                <Panel className="flex h-full flex-col items-start gap-2.5 p-4 transition-shadow group-hover:shadow-md group-hover:ring-1 group-hover:ring-brand-200 sm:flex-row sm:items-center sm:gap-3 dark:group-hover:ring-brand-800">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
                     <Icon className="size-5" aria-hidden />
                   </span>

@@ -63,8 +63,8 @@ test.describe('Multiple-choice quiz', () => {
     const errors = watchErrors(page);
     const setId = await createManualSet(page, 'Spanish', SPANISH);
     await page.goto(`#/study/quiz?set=${setId}`);
-    await page.getByRole('radio', { name: 'Choose the term' }).click();
-    await page.getByRole('radio', { name: 'All 4' }).click();
+    await page.getByRole('radio', { name: 'Term', exact: true }).click();
+    await page.getByRole('radio', { name: 'All', exact: true }).click();
     await page.getByTestId('start-quiz').click();
 
     for (let q = 0; q < 4; q++) {
@@ -111,8 +111,8 @@ test.describe('Written recall', () => {
   test('normalized grading, typo check, override, and results', async ({ page }) => {
     const setId = await createManualSet(page, 'Spanish', SPANISH);
     await page.goto(`#/study/written?set=${setId}`);
-    await page.getByRole('radio', { name: 'Type the term' }).click();
-    await page.getByRole('radio', { name: 'All 4' }).click();
+    await page.getByRole('radio', { name: 'Term', exact: true }).click();
+    await page.getByRole('radio', { name: 'All', exact: true }).click();
     await page.getByTestId('start-written').click();
 
     const prompt = () => page.getByTestId('written-question').locator('p').nth(1).innerText();
@@ -161,7 +161,7 @@ test.describe('Written recall', () => {
     await page.getByTestId('save-editor').click();
     await expect(page).toHaveURL(new RegExp(`#/sets/${setId}$`));
     await page.goto(`#/study/written?set=${setId}`);
-    await page.getByRole('radio', { name: 'Type the term' }).click();
+    await page.getByRole('radio', { name: 'Term', exact: true }).click();
     await page.getByTestId('start-written').click();
     for (let i = 0; i < 2; i++) {
       const text = await page.getByTestId('written-question').locator('p').nth(1).innerText();

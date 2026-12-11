@@ -260,11 +260,19 @@ export function Segmented<T extends string>({
   className?: string;
   size?: 'sm' | 'md';
 }) {
+  // On phones every option gets an equal share of the full width, so a row of
+  // choices always lines up and never runs off the screen; longer labels wrap
+  // inside their own segment, and five or more options wrap onto rows of three.
+  // From the sm breakpoint options size to their labels.
   return (
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn('inline-flex flex-wrap rounded-xl bg-slate-100 p-1 dark:bg-slate-800', className)}
+      className={cn(
+        'grid w-full rounded-xl bg-slate-100 p-1 sm:inline-flex sm:w-auto sm:flex-wrap dark:bg-slate-800',
+        options.length > 4 ? 'grid-cols-3' : 'auto-cols-[minmax(0,1fr)] grid-flow-col',
+        className,
+      )}
     >
       {options.map((o) => (
         <button
@@ -274,8 +282,8 @@ export function Segmented<T extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            'rounded-lg font-medium transition-colors',
-            size === 'sm' ? 'px-2.5 py-2.5 text-xs sm:py-1' : 'min-w-10 px-3 py-2 text-sm sm:min-w-0 sm:py-1.5',
+            'inline-flex items-center justify-center gap-1.5 rounded-lg text-center leading-tight font-medium text-balance transition-colors',
+            size === 'sm' ? 'min-h-10 px-2 py-1.5 text-xs sm:min-h-0 sm:px-2.5 sm:py-1' : 'min-h-11 px-2 py-1.5 text-sm sm:min-h-0 sm:px-3',
             value === o.value
               ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-white'
               : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',

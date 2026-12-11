@@ -320,7 +320,7 @@ export default function UploadPage() {
         label="Add vocabulary from"
         value={mode}
         onChange={setMode}
-        className="mb-5 w-full sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none"
+        className="mb-5"
         options={[
           {
             value: 'pdf',

@@ -70,12 +70,29 @@
   html {
     -webkit-text-size-adjust: 100%;
     color-scheme: light;
+    /* Pinch zoom still works; double-tap zoom (easy to trigger while flipping
+       cards) does not. */
+    touch-action: manipulation;
   }
   html.dark {
     color-scheme: dark;
   }
+  /* The page never scrolls sideways. Layout bugs are caught by the e2e overflow
+     test; this only stops a stray pixel from letting phones zoom out. */
+  html,
+  body {
+    overflow-x: clip;
+  }
   body {
     @apply bg-slate-50 font-sans text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+    overflow-wrap: break-word;
+  }
+  /* A grid item's automatic minimum width is its longest word, so one long term
+     or link could stretch a whole page wider than the phone. Let grid items
+     shrink so their text wraps instead. */
+  .grid > *,
+  .inline-grid > * {
+    min-width: 0;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand-500;

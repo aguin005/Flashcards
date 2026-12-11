@@ -86,3 +86,35 @@ export function watchErrors(page: Page): string[] {
   });
   return errors;
 }
+
+/**
+ * Elements that stick out past the left or right edge of the screen, reported
+ * where the overflow starts (not every descendant). The page clips sideways
+ * overflow so phones cannot zoom out, which makes `scrollWidth` useless here;
+ * this measures every element's box instead. Content inside a scrolling or
+ * clipping box that itself fits (a wide table in a scroller) does not count.
+ */
+export async function overflowingElements(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const vw = document.documentElement.clientWidth;
+    const fits = (r: DOMRect) => r.right <= vw + 0.5 && r.left >= -0.5;
+    const out: string[] = [];
+    for (const el of document.body.querySelectorAll('*')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || fits(r) || el.closest('.sr-only')) continue;
+      let contained = false;
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX) && fits(p.getBoundingClientRect())) {
+          contained = true;
+          break;
+        }
+      }
+      if (contained) continue;
+      if (el.parentElement && el.parentElement !== document.body && !fits(el.parentElement.getBoundingClientRect())) continue;
+      const cls = String(el.getAttribute('class') ?? '').split(/\s+/).slice(0, 4).join('.');
+      const text = (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      out.push(`${el.tagName.toLowerCase()}.${cls} "${text}" spans ${Math.round(r.left)} to ${Math.round(r.right)} of ${vw}px`);
+    }
+    return out;
+  });
+}
