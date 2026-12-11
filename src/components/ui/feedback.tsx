@@ -3,6 +3,7 @@ import { CircleAlert, CircleCheck, Info, X } from 'lucide-react';
 import { Button } from './Button';
 import { Modal } from './Modal';
 import { Input } from './primitives';
+import { Glass } from '../glass/Glass';
 
 // ---------- Toasts ----------
 
@@ -46,32 +47,35 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
+      {/* On phones toasts float just under the toolbar, so glass never stacks on glass. */}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top))] z-[60] flex flex-col items-center gap-2 px-4 lg:top-auto lg:bottom-6 lg:items-end lg:px-6"
+        data-chrome
+        className="pointer-events-none fixed inset-x-0 top-[calc(4.75rem+env(safe-area-inset-top))] z-[60] flex flex-col items-center gap-2 px-4 lg:top-auto lg:bottom-6 lg:items-end lg:px-6"
       >
         {items.map((t) => (
-          <div
+          <Glass
             key={t.id}
+            adaptive
             role={t.kind === 'error' ? 'alert' : 'status'}
-            className="pointer-events-auto flex w-full max-w-sm animate-fade-in items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+            className="glass-drop pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-[24px] p-3.5 lg:origin-bottom"
           >
-            {t.kind === 'success' && <CircleCheck className="mt-0.5 size-5 shrink-0 text-emerald-600" aria-hidden />}
-            {t.kind === 'error' && <CircleAlert className="mt-0.5 size-5 shrink-0 text-rose-600" aria-hidden />}
-            {t.kind === 'info' && <Info className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden />}
+            {t.kind === 'success' && <CircleCheck className="mt-0.5 size-5 shrink-0 text-(--glass-success)" aria-hidden />}
+            {t.kind === 'error' && <CircleAlert className="mt-0.5 size-5 shrink-0 text-(--glass-danger)" aria-hidden />}
+            {t.kind === 'info' && <Info className="mt-0.5 size-5 shrink-0 text-(--glass-accent)" aria-hidden />}
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-slate-900 dark:text-white">{t.title}</p>
-              {t.description && <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{t.description}</p>}
+              <p className="text-sm font-medium text-(--glass-fg)">{t.title}</p>
+              {t.description && <p className="mt-0.5 text-sm text-(--glass-muted)">{t.description}</p>}
             </div>
             <button
               type="button"
               onClick={() => dismiss(t.id)}
               aria-label="Dismiss notification"
-              className="-m-2.5 rounded-md p-2.5 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              className="glass-item -m-2.5 rounded-full p-2.5 text-(--glass-muted) hover:text-(--glass-fg)"
             >
               <X className="size-4" />
             </button>
-          </div>
+          </Glass>
         ))}
       </div>
     </ToastContext.Provider>

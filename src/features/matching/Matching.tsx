@@ -11,6 +11,7 @@ import { buildRounds } from '../../lib/matching';
 import { Badge, Panel, Segmented } from '../../components/ui/primitives';
 import { Button, buttonClass } from '../../components/ui/Button';
 import { PoolPicker, SetupRow, useCardPool, type CardPool } from '../study-shared/shared';
+import { StreakCelebration } from '../streak/StreakCelebration';
 
 interface Tile {
   key: string;
@@ -175,6 +176,7 @@ export default function Matching({ cards, setIds, isReview, backTo }: StudyModeP
     const hasNext = roundIndex + 1 < rounds.length;
     return (
       <Panel className="animate-pop p-6 text-center sm:p-10" data-testid="match-done">
+        <StreakCelebration />
         <div className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
           <Trophy className="size-7" aria-hidden />
         </div>

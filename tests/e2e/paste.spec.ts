@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { watchErrors } from './helpers';
+import { expect, test, watchErrors } from './helpers';
 
 test.describe('Paste text import', () => {
   test('paste notes, review, save, and copy the terms back out', async ({ page, context }) => {

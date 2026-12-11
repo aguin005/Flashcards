@@ -1,7 +1,7 @@
-import { Suspense, useMemo } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Settings, ShieldCheck, TriangleAlert } from 'lucide-react';
-import { NAV_ITEMS } from './nav';
+import { NAV_ITEMS, type NavItem } from './nav';
 import { GlobalSearch } from './GlobalSearch';
 import { ThemeToggle } from './ThemeToggle';
 import { Logo } from './Logo';
@@ -9,6 +9,8 @@ import { useAppData } from '../../state/AppData';
 import { dueCards } from '../../lib/stats';
 import { cn } from '../../lib/utils';
 import { Spinner } from '../ui/primitives';
+import { StreakChip } from '../../features/streak/StreakParts';
+import { Droplet, Glass, glassClass, useGlass } from '../glass/Glass';
 
 function useDueCount(): number {
   const { sets, progress } = useAppData();
@@ -30,59 +32,108 @@ function DueBadge({ count, className }: { count: number; className?: string }) {
   );
 }
 
+/** Index of the nav item for the current path, or -1 (for example on the streak screen). */
+function activeIndex(items: NavItem[], pathname: string): number {
+  return items.findIndex((item) => (item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(`${item.to}/`)));
+}
+
+/** Collapses the tab bar while scrolling down; it expands on the way back up, near the top and at the end. */
+function useScrollCollapse(): boolean {
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const y = window.scrollY;
+        const dy = y - last;
+        const atEnd = y + window.innerHeight >= document.documentElement.scrollHeight - 8;
+        if (y < 64 || atEnd) setCollapsed(false);
+        else if (dy > 8) setCollapsed(true);
+        else if (dy < -8) setCollapsed(false);
+        if (Math.abs(dy) > 8 || y < 64) last = y;
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  return collapsed;
+}
+
 function Sidebar() {
   const due = useDueCount();
+  const { pathname } = useLocation();
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex h-16 items-center px-5">
+    <Glass
+      as="aside"
+      adaptive
+      lens={false}
+      className="fixed top-3 bottom-3 left-3 z-30 hidden w-60 flex-col rounded-[28px] p-2.5 lg:flex"
+    >
+      <div className="flex h-12 items-center px-2.5">
         <Link to="/" className="rounded-lg" aria-label="Recall home">
           <Logo />
         </Link>
       </div>
-      <nav aria-label="Main" className="flex-1 space-y-1 px-3 py-2">
-        {NAV_ITEMS.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.to === '/'}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
-                isActive
-                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white',
-              )
-            }
-          >
-            <item.icon className="size-5 shrink-0" aria-hidden />
-            <span className="flex-1">{item.label}</span>
-            {item.to === '/review' && <DueBadge count={due} />}
-          </NavLink>
-        ))}
+      <nav aria-label="Main" className="mt-2 flex-1">
+        <div className="relative flex flex-col gap-1">
+          <Droplet index={activeIndex(NAV_ITEMS, pathname)} count={NAV_ITEMS.length} axis="y" gap={4} className="rounded-[18px]" />
+          {NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              className={({ isActive }) =>
+                cn(
+                  'glass-item relative flex h-11 items-center gap-3 rounded-[18px] px-3 text-sm font-medium',
+                  isActive ? 'text-(--glass-active)' : 'text-(--glass-muted) hover:bg-(--glass-hover) hover:text-(--glass-fg)',
+                )
+              }
+            >
+              <item.icon className="size-5 shrink-0" aria-hidden />
+              <span className="flex-1">{item.label}</span>
+              {item.to === '/review' && <DueBadge count={due} />}
+            </NavLink>
+          ))}
+        </div>
       </nav>
-      <div className="m-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-400">
-        <div className="mb-1 flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
-          <ShieldCheck className="size-4 text-emerald-600" aria-hidden /> Private by design
+      <div className="rounded-[18px] bg-(--glass-hover) p-3 text-xs text-(--glass-muted)">
+        <div className="mb-1 flex items-center gap-1.5 font-medium text-(--glass-fg)">
+          <ShieldCheck className="size-4 text-(--glass-success)" aria-hidden /> Private by design
         </div>
         Your PDFs and study data stay in this browser. Export backups from{' '}
-        <Link to="/settings" className="font-medium text-brand-700 underline-offset-2 hover:underline dark:text-brand-300">
+        <Link to="/settings" className="font-medium text-(--glass-active) underline underline-offset-2">
           Settings
         </Link>
         .
       </div>
-    </aside>
+    </Glass>
   );
 }
 
 function MobileNav() {
   const due = useDueCount();
+  const { pathname } = useLocation();
+  const collapsed = useScrollCollapse();
   const items = NAV_ITEMS.filter((i) => i.to !== '/settings');
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden dark:border-slate-800 dark:bg-slate-900/95"
+      data-chrome
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden"
     >
-      <div className="mx-auto grid max-w-lg grid-cols-5">
+      <div aria-hidden className="scroll-edge scroll-edge-bottom" />
+      <Glass
+        adaptive
+        data-collapsed={collapsed || undefined}
+        className="tabbar pointer-events-auto mx-auto grid grid-cols-5 rounded-full p-1.5"
+      >
+        <Droplet index={activeIndex(items, pathname)} count={items.length} pad={6} className="rounded-full" />
         {items.map((item) => (
           <NavLink
             key={item.to}
@@ -90,39 +141,51 @@ function MobileNav() {
             end={item.to === '/'}
             className={({ isActive }) =>
               cn(
-                'relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium',
-                isActive ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400',
+                'glass-item tab-item relative z-[1] flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] leading-4 font-medium',
+                isActive ? 'text-(--glass-active)' : 'text-(--glass-muted)',
               )
             }
           >
-            <item.icon className="size-5" aria-hidden />
-            {item.short}
-            {item.to === '/review' && <DueBadge count={due} className="absolute top-1 left-1/2 ml-2 text-[10px]" />}
+            <item.icon className="size-5 shrink-0" aria-hidden />
+            <span className="tab-label">{item.short}</span>
+            {item.to === '/review' && <DueBadge count={due} className="absolute top-0.5 left-1/2 ml-2 text-[10px]" />}
           </NavLink>
         ))}
-      </div>
+      </Glass>
     </nav>
+  );
+}
+
+/** On phones and tablets the logo is the home button, in its own glass circle like the other toolbar items. */
+function GlassHomeLink() {
+  const ref = useGlass<HTMLAnchorElement>({ adaptive: true });
+  return (
+    <Link ref={ref} to="/" aria-label="Recall home" className={glassClass('regular', 'glass-press inline-flex size-12 shrink-0 items-center justify-center rounded-full lg:hidden')}>
+      <Logo compact />
+    </Link>
   );
 }
 
 function TopBar() {
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-slate-50/90 pt-[env(safe-area-inset-top)] backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6 lg:px-8">
-        <Link to="/" className="-m-1 shrink-0 rounded-lg p-1 lg:hidden" aria-label="Recall home">
-          <Logo compact />
-        </Link>
+    <header data-chrome className="sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
+      <div aria-hidden className="scroll-edge scroll-edge-top" />
+      <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
+        <GlassHomeLink />
         <div className="min-w-0 flex-1">
           <GlobalSearch />
         </div>
-        <ThemeToggle />
-        <NavLink
-          to="/settings"
-          aria-label="Settings"
-          className="inline-flex size-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
-        >
-          <Settings className="size-5" />
-        </NavLink>
+        <Glass adaptive className="toolbar-cluster flex shrink-0 items-center gap-0.5 rounded-full p-1">
+          <StreakChip />
+          <ThemeToggle />
+          <NavLink
+            to="/settings"
+            aria-label="Settings"
+            className="glass-item inline-flex size-10 items-center justify-center rounded-full text-(--glass-fg) hover:bg-(--glass-hover) lg:hidden"
+          >
+            <Settings className="size-5" />
+          </NavLink>
+        </Glass>
       </div>
     </header>
   );

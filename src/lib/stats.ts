@@ -43,43 +43,6 @@ export function answersOnDay(sessions: readonly StudySession[], ts = Date.now())
   return sessions.reduce((sum, s) => (dayKey(s.startedAt) === key ? sum + s.total : sum), 0);
 }
 
-export interface Streak {
-  current: number;
-  longest: number;
-  studiedToday: boolean;
-}
-
-/** Consecutive calendar days with at least one answered card. Today counts once studied; yesterday keeps a streak alive. */
-export function studyStreak(sessions: readonly StudySession[], now = Date.now()): Streak {
-  const days = new Set(sessions.filter((s) => s.total > 0).map((s) => dayKey(s.startedAt)));
-  const todayKey = dayKey(now);
-  const studiedToday = days.has(todayKey);
-
-  let current = 0;
-  let cursor = studiedToday ? startOfDay(now) : addDays(startOfDay(now), -1);
-  while (days.has(dayKey(cursor))) {
-    current++;
-    cursor = addDays(cursor, -1);
-  }
-
-  const sorted = [...days].sort();
-  let longest = 0;
-  let run = 0;
-  let prev: string | null = null;
-  for (const key of sorted) {
-    if (prev) {
-      const [y, m, d] = prev.split('-').map(Number);
-      const next = dayKey(addDays(new Date(y, m - 1, d).getTime(), 1));
-      run = next === key ? run + 1 : 1;
-    } else {
-      run = 1;
-    }
-    longest = Math.max(longest, run);
-    prev = key;
-  }
-  return { current, longest: Math.max(longest, current), studiedToday };
-}
-
 export function overallAccuracy(progress: ProgressMap): number | null {
   let correct = 0;
   let total = 0;

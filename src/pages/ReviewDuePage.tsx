@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { CalendarCheck, ChevronDown, Layers, ListChecks, PenLine, Puzzle, Sparkles } from 'lucide-react';
 import { useAppData } from '../state/AppData';
+import { useNow } from '../hooks/useNow';
 import { dueCards, toStudyCards, upcomingReviews } from '../lib/stats';
 import { MASTERY_DESCRIPTIONS, MASTERY_LABELS, MASTERY_LEVELS } from '../lib/spaced-repetition';
 import { optionCapacity } from '../lib/quiz';
@@ -23,7 +24,10 @@ const REVIEW_MODES = [
 export default function ReviewDuePage() {
   const { sets, progress } = useAppData();
   const [showHow, setShowHow] = useState(false);
-  const [now] = useState(() => Date.now());
+  // Router updates are transitions, so a quick Review, Home, Review hop can
+  // reuse this page without remounting it. The clock ticks and refreshes on
+  // every navigation so "Due now" never shows a stale count.
+  const now = useNow(30_000, useLocation().key);
   const due = useMemo(() => dueCards(sets, progress, now), [sets, progress, now]);
   const upcoming = useMemo(() => upcomingReviews(sets, progress, now), [sets, progress, now]);
   const newCount = useMemo(

@@ -31,6 +31,14 @@
   --animate-shake: shake 0.4s ease-in-out;
   --animate-pop: pop 0.25s ease-out;
   --animate-fade-in: fade-in 0.2s ease-out;
+  --animate-flame-in: flame-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+  --animate-rise-in: flame-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3) 0.15s both;
+  --animate-dot-in: flame-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.4) 0.45s both;
+
+  @keyframes flame-in {
+    from { transform: scale(0.6) translateY(12px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
 
   @keyframes shake {
     0%, 100% { transform: translateX(0); }
@@ -123,4 +131,530 @@
 /* Thin, unobtrusive scrollbars inside scroll panes */
 .scroll-thin {
   scrollbar-width: thin;
+}
+
+/* ---------- Liquid glass ----------
+   Glass is reserved for the navigation and control layer that floats above
+   content: tab bars, toolbars, the sidebar, sheets, menus, toasts and floating
+   buttons. Cards, lists and text stay solid.
+
+   Layers on every .glass element:
+   - ::before holds the backdrop (lens, blur, saturation), the tint, the dimming
+     layer for clear glass, the moving sheen and the touch glow. Keeping the
+     backdrop on a pseudo-element means the element itself never becomes a
+     backdrop root, so menus inside it can still see the page.
+   - ::after draws the specular rim, lit from the angle in --glass-angle.
+   components/glass/runtime.ts sets --glass-lens (Chromium), --glass-lx/ly and
+   --glass-angle (light from scroll, pointer and tilt), --glass-tx/ty (touch
+   point), data-tone (what sits behind) and data-busy (text-heavy backdrop). */
+
+@property --glass-press {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --edge {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+:root {
+  --page-bg: #f8fafc;
+  /* Replaced at startup with spring curves sampled into linear(). */
+  --ease-spring: cubic-bezier(0.25, 1.1, 0.4, 1);
+  --ease-spring-bouncy: cubic-bezier(0.3, 1.35, 0.45, 1);
+  --glass-blur: 12px;
+
+  /* Tone tokens, checked for contrast in tests/unit/glass.test.ts.
+     Regular glass: a tint over the blurred backdrop. Clear glass: a dimming
+     layer, then a faint tint, for rich media. */
+  --glass-light-tint: rgb(255 255 255 / 0.45);
+  --glass-light-tint-busy: rgb(255 255 255 / 0.62);
+  --glass-light-tint-thick: rgb(255 255 255 / 0.84);
+  --glass-light-fg: #0f172a;
+  --glass-light-muted: #334155;
+  --glass-light-active: #3330ab;
+  --glass-light-soft: rgb(74 73 240 / 0.12);
+  --glass-light-sheen: rgb(255 255 255 / 0.55);
+  --glass-light-solid: #ffffff;
+
+  --glass-dark-tint: rgb(15 23 42 / 0.6);
+  --glass-dark-tint-busy: rgb(15 23 42 / 0.72);
+  --glass-dark-tint-thick: rgb(15 23 42 / 0.86);
+  --glass-dark-fg: #f8fafc;
+  --glass-dark-muted: #cbd5e1;
+  --glass-dark-active: #ffffff;
+  --glass-dark-soft: rgb(124 132 255 / 0.24);
+  --glass-dark-sheen: rgb(255 255 255 / 0.07);
+  --glass-dark-solid: #0f172a;
+
+  --glass-clear-tint: rgb(255 255 255 / 0.1);
+  --glass-clear-dim: rgb(2 6 23 / 0.55);
+  --glass-clear-fg: #ffffff;
+  --glass-clear-muted: #ffffff;
+  --glass-clear-active: #ffffff;
+  --glass-clear-soft: rgb(2 6 23 / 0.28);
+  --glass-clear-sheen: rgb(255 255 255 / 0.06);
+  --glass-clear-solid: #0f172a;
+
+  --glass-brand-tint: rgb(74 73 240 / 0.94);
+  --glass-brand-fg: #ffffff;
+  --glass-brand-sheen: rgb(255 255 255 / 0.06);
+  --glass-brand-solid: #3d39d4;
+}
+
+.dark {
+  --page-bg: #020617;
+}
+
+@layer components {
+  .glass,
+  .glass[data-tone='light'] {
+    --_tint: var(--glass-light-tint);
+    --_tint-busy: var(--glass-light-tint-busy);
+    --_tint-thick: var(--glass-light-tint-thick);
+    --_dim: transparent;
+    --_sheen: var(--glass-light-sheen);
+    --_solid: var(--glass-light-solid);
+    --_fg: var(--glass-light-fg);
+    --_muted: var(--glass-light-muted);
+    --_active: var(--glass-light-active);
+    --_soft: var(--glass-light-soft);
+    --_hover: rgb(15 23 42 / 0.06);
+    --_accent: #4a49f0;
+    --_success: #047857;
+    --_danger: #be123c;
+    --_rim: rgb(255 255 255 / 0.95);
+    --_rim-low: rgb(255 255 255 / 0.35);
+    --_rim-far: rgb(255 255 255 / 0.65);
+    --_hairline: #e2e8f0;
+    --_hairline-strong: #64748b;
+    --_shadow: 0 0 0 0.5px rgb(15 23 42 / 0.08), 0 8px 24px -10px rgb(15 23 42 / 0.22), 0 2px 6px -2px rgb(15 23 42 / 0.06);
+    --_shadow-busy: 0 0 0 0.5px rgb(15 23 42 / 0.1), 0 14px 34px -10px rgb(15 23 42 / 0.34), 0 4px 10px -4px rgb(15 23 42 / 0.14);
+  }
+
+  .dark .glass:not([data-tone]),
+  .glass[data-tone='dark'] {
+    --_tint: var(--glass-dark-tint);
+    --_tint-busy: var(--glass-dark-tint-busy);
+    --_tint-thick: var(--glass-dark-tint-thick);
+    --_dim: transparent;
+    --_sheen: var(--glass-dark-sheen);
+    --_solid: var(--glass-dark-solid);
+    --_fg: var(--glass-dark-fg);
+    --_muted: var(--glass-dark-muted);
+    --_active: var(--glass-dark-active);
+    --_soft: var(--glass-dark-soft);
+    --_hover: rgb(255 255 255 / 0.1);
+    --_accent: #a3adff;
+    --_success: #34d399;
+    --_danger: #fb7185;
+    --_rim: rgb(255 255 255 / 0.4);
+    --_rim-low: rgb(255 255 255 / 0.08);
+    --_rim-far: rgb(255 255 255 / 0.2);
+    --_hairline: #334155;
+    --_hairline-strong: #94a3b8;
+    --_shadow: 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 10px 28px -10px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.3);
+    --_shadow-busy: 0 0 0 0.5px rgb(0 0 0 / 0.6), 0 16px 38px -10px rgb(0 0 0 / 0.75), 0 4px 10px -4px rgb(0 0 0 / 0.4);
+  }
+
+  .glass[data-tone='media'] {
+    /* A heavier blur spreads bright details in the media before the dimming layer. */
+    --glass-blur: 20px;
+    --_tint: var(--glass-clear-tint);
+    --_tint-busy: var(--glass-clear-tint);
+    --_tint-thick: var(--glass-clear-tint);
+    --_dim: var(--glass-clear-dim);
+    --_sheen: var(--glass-clear-sheen);
+    --_solid: var(--glass-clear-solid);
+    --_fg: var(--glass-clear-fg);
+    --_muted: var(--glass-clear-muted);
+    --_active: var(--glass-clear-active);
+    --_soft: var(--glass-clear-soft);
+    --_hover: rgb(255 255 255 / 0.16);
+    --_accent: #ffffff;
+    --_success: #6ee7b7;
+    --_danger: #fda4af;
+    --_rim: rgb(255 255 255 / 0.8);
+    --_rim-low: rgb(255 255 255 / 0.22);
+    --_rim-far: rgb(255 255 255 / 0.5);
+    --_hairline: #334155;
+    --_hairline-strong: #cbd5e1;
+    --_shadow: 0 0 0 0.5px rgb(2 6 23 / 0.2), 0 10px 28px -10px rgb(2 6 23 / 0.45);
+    --_shadow-busy: 0 0 0 0.5px rgb(2 6 23 / 0.25), 0 16px 38px -10px rgb(2 6 23 / 0.6);
+  }
+
+  /* Tinted glass marks a primary action. It ignores the backdrop tone. */
+  .glass.glass-tinted,
+  .dark .glass.glass-tinted {
+    --_tint: var(--glass-brand-tint);
+    --_tint-busy: var(--glass-brand-tint);
+    --_tint-thick: var(--glass-brand-tint);
+    --_dim: transparent;
+    --_sheen: var(--glass-brand-sheen);
+    --_solid: var(--glass-brand-solid);
+    --_fg: var(--glass-brand-fg);
+    --_muted: var(--glass-brand-fg);
+    --_hover: rgb(255 255 255 / 0.12);
+    --_rim: rgb(255 255 255 / 0.7);
+    --_rim-low: rgb(255 255 255 / 0.18);
+    --_rim-far: rgb(255 255 255 / 0.4);
+    --_hairline: #3330ab;
+    --_hairline-strong: #1d1b4f;
+    --_shadow: 0 0 0 0.5px rgb(29 27 79 / 0.3), 0 10px 24px -8px rgb(74 73 240 / 0.55), 0 2px 6px -2px rgb(29 27 79 / 0.3);
+    --_shadow-busy: var(--_shadow);
+  }
+
+  .glass {
+    --_surface: var(--_tint);
+    --glass-fg: var(--_fg);
+    --glass-muted: var(--_muted);
+    --glass-active: var(--_active);
+    --glass-soft: var(--_soft);
+    --glass-hover: var(--_hover);
+    --glass-accent: var(--_accent);
+    --glass-success: var(--_success);
+    --glass-danger: var(--_danger);
+    position: relative;
+    isolation: isolate;
+    color: var(--glass-fg);
+    box-shadow: var(--_shadow);
+    transition:
+      box-shadow 0.4s ease,
+      color 0.3s ease,
+      --glass-press 0.5s var(--ease-spring);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Soft depth strengthens, and the tint thickens, over text-heavy content. */
+  .glass[data-busy] {
+    --_surface: var(--_tint-busy);
+    box-shadow: var(--_shadow-busy);
+  }
+
+  /* Sheets hold forms and long text, so they use the thickest regular glass. */
+  .glass.glass-thick {
+    --_surface: var(--_tint-thick);
+  }
+
+  .glass[data-pressed] {
+    --glass-press: 1;
+  }
+
+  .glass::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        circle at var(--glass-tx, 50%) var(--glass-ty, 50%),
+        rgb(255 255 255 / calc(var(--glass-press) * 0.28)),
+        transparent calc(24px + var(--glass-press) * 56px)
+      ),
+      radial-gradient(70% 130% at var(--glass-lx, 30%) var(--glass-ly, -40%), var(--_sheen), transparent 70%),
+      linear-gradient(var(--_surface), var(--_surface)),
+      linear-gradient(var(--_dim), var(--_dim));
+    box-shadow:
+      inset 0 1px 1px -0.5px var(--_rim),
+      inset 0 -1px 1px -0.5px var(--_rim-low);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    backdrop-filter: var(--glass-lens,) blur(var(--glass-blur)) saturate(180%);
+  }
+
+  .glass::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    padding: 1px;
+    background: linear-gradient(
+      var(--glass-angle, 160deg),
+      var(--_rim) 0%,
+      var(--_rim-low) 24%,
+      transparent 42%,
+      transparent 62%,
+      var(--_rim-low) 84%,
+      var(--_rim-far) 100%
+    );
+    mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+    mask-clip: content-box, border-box;
+    mask-composite: exclude;
+  }
+
+  /* Controls inside glass react to touch with a quick elastic squeeze. */
+  .glass-item {
+    transition:
+      transform 0.45s var(--ease-spring-bouncy),
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+  .glass-item:active {
+    transform: scale(0.92);
+  }
+  .glass.glass-press {
+    transition:
+      transform 0.45s var(--ease-spring-bouncy),
+      box-shadow 0.4s ease,
+      color 0.3s ease,
+      --glass-press 0.5s var(--ease-spring);
+  }
+  .glass.glass-press:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+  .glass.glass-press:disabled {
+    cursor: not-allowed;
+    --_surface: color-mix(in srgb, var(--_tint) 70%, transparent);
+  }
+
+  /* The selection droplet slides between items and stretches on the way. */
+  .glass-droplet {
+    position: absolute;
+    pointer-events: none;
+    background: var(--glass-soft);
+    box-shadow:
+      inset 0 0 0 0.5px rgb(255 255 255 / 0.25),
+      0 1px 2px rgb(15 23 42 / 0.06);
+  }
+  .glass[data-pressed] > .glass-droplet,
+  .glass[data-pressed] > * > .glass-droplet {
+    scale: 1.05 1.1;
+  }
+
+  /* Scroll edge: content fades softly where it meets floating toolbars. Over
+     rich media the fade turns dark, so it dims the media like clear glass does
+     instead of washing it out. */
+  .scroll-edge {
+    --edge: var(--page-bg);
+    position: absolute;
+    inset-inline: 0;
+    pointer-events: none;
+    transition: --edge 0.4s ease;
+  }
+  [data-chrome]:has(.glass[data-tone='media']) > .scroll-edge {
+    --edge: #0b0a2e;
+  }
+  .scroll-edge-top {
+    top: 0;
+    bottom: -12px;
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--edge) 88%, transparent) 0%,
+      color-mix(in srgb, var(--edge) 45%, transparent) 55%,
+      transparent 100%
+    );
+  }
+  .scroll-edge-bottom {
+    bottom: 0;
+    height: 7rem;
+    background: linear-gradient(to top, color-mix(in srgb, var(--edge) 70%, transparent), transparent);
+  }
+
+  /* Mobile tab bar: a floating capsule that collapses while you scroll down. */
+  .tabbar {
+    width: min(100%, 26rem);
+    transition:
+      width 0.6s var(--ease-spring),
+      box-shadow 0.4s ease,
+      color 0.3s ease,
+      --glass-press 0.5s var(--ease-spring);
+  }
+  .tabbar .tab-item {
+    height: 3.25rem;
+    transition:
+      height 0.6s var(--ease-spring),
+      transform 0.45s var(--ease-spring-bouncy),
+      color 0.2s ease;
+  }
+  .tabbar .tab-label {
+    display: block;
+    max-height: 1rem;
+    overflow: hidden;
+    transition:
+      max-height 0.6s var(--ease-spring),
+      opacity 0.25s ease,
+      scale 0.6s var(--ease-spring);
+  }
+  .tabbar[data-collapsed]:not(:focus-within) {
+    width: min(100%, 17.5rem);
+  }
+  .tabbar[data-collapsed]:not(:focus-within) .tab-item {
+    height: 2.75rem;
+  }
+  .tabbar[data-collapsed]:not(:focus-within) .tab-label {
+    max-height: 0;
+    opacity: 0;
+    scale: 0.6;
+  }
+
+  /* On phones the search field absorbs the button cluster while you type, then
+     the cluster splits back out when the field loses focus. */
+  @media (max-width: 639px) {
+    .toolbar-cluster {
+      max-width: 12rem;
+      overflow: hidden;
+      transition:
+        max-width 0.55s var(--ease-spring),
+        padding 0.55s var(--ease-spring),
+        margin 0.55s var(--ease-spring),
+        scale 0.55s var(--ease-spring),
+        box-shadow 0.4s ease,
+        color 0.3s ease,
+        --glass-press 0.5s var(--ease-spring);
+    }
+    [data-chrome]:has(input[type='search']:focus) .toolbar-cluster {
+      max-width: 0;
+      padding-inline: 0;
+      margin-inline-start: -0.5rem;
+      scale: 0.4;
+    }
+  }
+
+  /* Motion. Glass animates transform only: opacity below 1 on a glass element
+     would cut its backdrop off and flash the blur. */
+  .glass-morph {
+    animation: glass-morph-in 0.55s var(--ease-spring) both;
+  }
+  .glass-morph > * {
+    animation: glass-content-in 0.3s 0.08s ease-out both;
+  }
+  .glass-drop {
+    animation: glass-drop-in 0.6s var(--ease-spring) both;
+  }
+  .glass-rise {
+    animation: glass-rise-in 0.6s var(--ease-spring) both;
+  }
+  .glass-sheet[open] {
+    animation: glass-sheet-pop 0.5s var(--ease-spring) both;
+  }
+  .glass-sheet[open]::backdrop {
+    animation: glass-backdrop-in 0.3s ease-out both;
+  }
+  @media (max-width: 639px) {
+    .glass-sheet[open] {
+      animation-name: glass-sheet-up;
+      animation-duration: 0.6s;
+    }
+  }
+
+  @keyframes glass-morph-in {
+    from {
+      transform: scale(0.3, 0.18);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes glass-content-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes glass-drop-in {
+    from {
+      transform: translateY(-1.5rem) scale(0.8, 0.6);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes glass-rise-in {
+    from {
+      transform: translateY(1.5rem) scale(0.9);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes glass-sheet-pop {
+    from {
+      transform: scale(0.88);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes glass-sheet-up {
+    from {
+      transform: translateY(calc(100% + 2rem));
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes glass-backdrop-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Reduce transparency (system setting or Settings > Appearance): opaque
+     surfaces with a hairline edge, no blur, lens or sheen. */
+  @media (prefers-reduced-transparency: reduce) {
+    .glass::before {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background: var(--_solid);
+    }
+    .glass::after {
+      background: var(--_hairline);
+    }
+    .scroll-edge-top {
+      background: linear-gradient(to bottom, var(--page-bg) 60%, transparent);
+    }
+  }
+  html[data-glass='solid'] .glass::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--_solid);
+  }
+  html[data-glass='solid'] .glass::after {
+    background: var(--_hairline);
+  }
+  html[data-glass='solid'] .scroll-edge-top {
+    background: linear-gradient(to bottom, var(--page-bg) 60%, transparent);
+  }
+
+  /* Increased contrast: opaque, a stronger edge, and no muted text. */
+  @media (prefers-contrast: more) {
+    .glass {
+      --glass-muted: var(--_fg);
+    }
+    .glass::before {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background: var(--_solid);
+    }
+    .glass::after {
+      padding: 1.5px;
+      background: var(--_hairline-strong);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .glass::before,
+    .glass::after {
+      display: none;
+    }
+    .glass {
+      border: 1px solid CanvasText;
+      background: Canvas;
+      box-shadow: none;
+    }
+    .glass-droplet {
+      background: transparent;
+      outline: 2px solid Highlight;
+    }
+  }
 }

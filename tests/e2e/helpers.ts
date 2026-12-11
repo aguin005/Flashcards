@@ -1,4 +1,29 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test as base, type Page } from '@playwright/test';
+
+export { expect };
+
+/**
+ * The streak celebration opens over the first results screen of each day. Most tests are not
+ * about it, so they start with it marked as already shown; streak tests opt back in with
+ * `test.use({ showStreakCelebration: true })`.
+ */
+export const test = base.extend<{ showStreakCelebration: boolean }>({
+  showStreakCelebration: [false, { option: true }],
+  page: async ({ page, showStreakCelebration }, use) => {
+    if (!showStreakCelebration) {
+      await page.addInitScript(() => {
+        const d = new Date();
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        try {
+          localStorage.setItem('recall:streak-celebrated', JSON.stringify(key));
+        } catch {
+          /* storage blocked */
+        }
+      });
+    }
+    await use(page);
+  },
+});
 
 export const fixture = (name: string) => `tests/fixtures/${name}`;
 

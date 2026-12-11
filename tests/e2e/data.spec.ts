@@ -1,6 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
-import { createManualSet, createSetFromPdf, SPANISH, watchErrors } from './helpers';
+import { createManualSet, createSetFromPdf, expect, SPANISH, test, watchErrors } from './helpers';
 
 test.describe('Study set management and data', () => {
   test('create, edit, search, duplicate, and delete sets', async ({ page }) => {

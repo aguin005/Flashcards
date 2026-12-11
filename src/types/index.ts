@@ -198,4 +198,6 @@ export interface Prefs {
   writtenDirection: DirectionPref;
   matchPairs: number;
   keepPdfCopies: boolean;
+  /** Swap the glass navigation and menus for solid surfaces. */
+  reduceTransparency: boolean;
 }

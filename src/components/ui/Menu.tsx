@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../../lib/utils';
+import { Glass } from '../glass/Glass';
 
 export interface MenuItem {
   label: string;
@@ -9,7 +10,7 @@ export interface MenuItem {
   disabled?: boolean;
 }
 
-/** Small dropdown menu with click-outside and Escape handling. */
+/** Small dropdown menu with click-outside and Escape handling. It grows out of its trigger as a glass panel. */
 export function Menu({
   trigger,
   items,
@@ -22,6 +23,8 @@ export function Menu({
   label: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [side, setSide] = useState(align);
+  const [up, setUp] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
 
@@ -49,18 +52,35 @@ export function Menu({
         aria-expanded={open}
         aria-controls={menuId}
         aria-label={label}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          // Open toward the side with room, so the menu never runs off a phone screen.
+          const box = rootRef.current?.getBoundingClientRect();
+          const room = 232;
+          if (box && align === 'right' && box.right < room) setSide('left');
+          else if (box && align === 'left' && window.innerWidth - box.left < room) setSide('right');
+          else setSide(align);
+          // Open upward when the menu would run under the phone tab bar or off the bottom.
+          if (box) {
+            const height = items.length * 48 + 12;
+            const reserved = window.matchMedia('(min-width: 1024px)').matches ? 16 : 104;
+            setUp(window.innerHeight - box.bottom - reserved < height && box.top - 80 > height);
+          }
+          setOpen((o) => !o);
+        }}
         className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
       >
         {trigger}
       </button>
       {open && (
-        <div
+        <Glass
+          adaptive
           id={menuId}
           role="menu"
           className={cn(
-            'absolute z-30 mt-2 min-w-52 animate-fade-in overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900',
-            align === 'right' ? 'right-0' : 'left-0',
+            'glass-morph absolute z-30 min-w-52 rounded-[24px] p-1.5',
+            up ? 'bottom-full mb-2' : 'top-full mt-2',
+            side === 'right' ? 'right-0' : 'left-0',
+            up ? (side === 'right' ? 'origin-bottom-right' : 'origin-bottom-left') : side === 'right' ? 'origin-top-right' : 'origin-top-left',
           )}
         >
           {items.map((item) => (
@@ -74,17 +94,15 @@ export function Menu({
                 item.onSelect();
               }}
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-lg px-3 py-3 text-left text-sm disabled:opacity-50 sm:py-2',
-                item.danger
-                  ? 'text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10'
-                  : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800',
+                'glass-item flex w-full items-center gap-2.5 rounded-[18px] px-3 py-3 text-left text-sm font-medium hover:bg-(--glass-hover) disabled:opacity-50 sm:py-2',
+                item.danger ? 'text-(--glass-danger)' : 'text-(--glass-fg)',
               )}
             >
               {item.icon && <span className="[&>svg]:size-4">{item.icon}</span>}
               {item.label}
             </button>
           ))}
-        </div>
+        </Glass>
       )}
     </div>
   );

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChartColumn, Flame } from 'lucide-react';
 import { useAppData } from '../state/AppData';
+import { useStreak } from '../features/streak/useStreak';
 import {
   activityByDay,
   cardsStudiedCount,
@@ -10,7 +11,6 @@ import {
   mostMissed,
   overallAccuracy,
   setMasteryCounts,
-  studyStreak,
 } from '../lib/stats';
 import { usePrefs } from '../lib/storage';
 import { formatDateTime, formatDuration, pluralize } from '../lib/utils';
@@ -38,7 +38,7 @@ export default function ProgressPage() {
   const studied = useMemo(() => cardsStudiedCount(sets, progress), [sets, progress]);
   const due = useMemo(() => dueCards(sets, progress).length, [sets, progress]);
   const accuracy = useMemo(() => overallAccuracy(progress), [progress]);
-  const streak = useMemo(() => studyStreak(sessions), [sessions]);
+  const streak = useStreak();
   const activity = useMemo(() => activityByDay(sessions, Number(range)), [sessions, range]);
   const missed = useMemo(() => mostMissed(sets, progress, 10), [sets, progress]);
   const setTitles = useMemo(() => new Map(sets.map((s) => [s.id, s.title])), [sets]);
@@ -63,7 +63,11 @@ export default function ProgressPage() {
           label="Study streak"
           value={pluralize(streak.current, 'day')}
           icon={<Flame className={streak.studiedToday ? 'size-5 text-orange-500' : 'size-5'} aria-hidden />}
-          hint={streak.studiedToday ? 'Studied today' : streak.current ? 'Study today to keep it going' : 'Study today to start one'}
+          hint={
+            <Link to="/streak" className="font-medium text-brand-700 hover:underline dark:text-brand-300" data-testid="progress-streak-link">
+              {streak.studiedToday ? 'Studied today' : streak.current ? 'Study today to keep it' : 'Study today to start one'}
+            </Link>
+          }
         />
         <StatTile label="Longest streak" value={pluralize(streak.longest, 'day')} />
       </div>

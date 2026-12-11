@@ -39,16 +39,31 @@ Everything happens on your device. There is no account to create, no subscriptio
 **Remember it for longer**
 - Spaced repetition schedules each card anywhere from 10 minutes to 35 days out.
 - The Review Due page shows exactly what to study today.
-- Track your daily goal, study streak, accuracy, mastery for each set, and the terms you miss most.
+- Track your daily goal, accuracy, mastery for each set, and the terms you miss most.
+
+**Keep your streak**
+- A flame at the top of every page counts the days in a row you have studied, and the first session each day ends with a celebration.
+- Every 7 days in a row earns a streak freeze, which covers a missed day automatically. You can hold 2.
+- Missed a day with no freeze? Meet your daily goal on each of the next 2 days to win your streak back.
+- A calendar shows every study day, with milestones at 7, 14, 30, 50, 100, 200, and 365 days.
 
 **Made for your phone**
 - Add it to your home screen, and it opens full screen like any other app.
 - Swipe gestures, large tap targets, and light and dark mode.
 
+**Liquid glass design**
+- The tab bar, toolbar, sidebar, menus, sheets, and notifications float above your cards on a layer of glass that bends the content behind it.
+- The glass turns light or dark to match what is under it, and highlights move as you scroll, point, or tilt your phone.
+- Cards, lists, and text stay solid and easy to read. Turn on **Reduce transparency** in Settings for solid bars and menus.
+
 **Private by design**
 - Your sets and progress stay in your browser. Export a backup file whenever you like, and import it on another device.
 
 ### What's New
+
+**December 2026**
+- Liquid glass: floating glass navigation and controls that lens the content behind them, adapt to light, dark, and colorful backgrounds, and move with springy animation. A new Reduce transparency setting swaps in solid surfaces.
+- Streaks: a daily streak counter, streak freezes you earn, a way to win back a streak that ended, a streak calendar, and milestones.
 
 **November 2026**
 - Paste text: paste notes or a vocabulary list, or open a .txt or .csv file, and review the cards before saving.
@@ -146,10 +161,29 @@ tap the **≡** menu, then **Add page to → Home screen**.
 **Spaced repetition and progress**
 - Leitner boxes: New, Learning, Developing, Familiar, Mastered. Correct answers push the next review further out (1, 3, 7, then 16+ days); a miss brings a card back in 10 minutes. A card is only promoted when it is due, so it cannot become Mastered in one sitting.
 - Review Due page with counts for now, later today, tomorrow, and the next 7 days.
-- Dashboard with review due, daily goal, streak, recently studied sets, and an Upload PDF button.
+- Dashboard with your streak, review due, daily goal, recently studied sets, and an Upload PDF button.
 - Progress page with total sets, cards, cards studied, mastered, cards needing review, overall accuracy, current and longest streak, cards reviewed per day (7 or 30 days, chart or table), mastery by set, recent sessions, and the most frequently missed terms. Every number is computed from your saved activity.
 
+**Streaks** (the flame at the top of every page, the Streak card on the Dashboard, or `#/streak`)
+- A day counts once you answer at least one card in any study mode. Days end at midnight on your device.
+- The flame turns orange once today is done. Until then the Dashboard shows how long is left today.
+- Every 7 days in a row earns a streak freeze (you can hold 2). A missed day uses one automatically: the streak stays alive but does not grow.
+- A missed day with no freeze ends the streak. Meeting your daily goal on each of the next 2 days wins it back, and the missed day is marked as won back.
+- The first session that extends your streak each day ends with a celebration showing the new count, the week so far, and progress to the next milestone (7, 14, 30, 50, 100, 200, and 365 days).
+- The Streak page has a month calendar of study days, freezes used, and days won back, plus your current and longest streak, freezes, and milestones.
+- Streaks are worked out from your saved study sessions, so they are included in backups and restored with them.
+
 **Interface:** sidebar on desktop, bottom navigation on phones, light/dark/system theme, global search (press `/`), accessible dialogs, toasts, keyboard support, and reduced-motion support.
+
+**Liquid glass** (navigation and controls only; cards, lists, and text stay solid)
+- Where it is used: the floating tab bar on phones, the toolbar capsules (logo, search, streak, theme, settings), the inset sidebar on desktop, the study mode toolbar, menus, search results, notifications, the floating Save bar on the review screen, and dialogs, which become bottom sheets on phones.
+- Lensing: in Chrome, Edge, and other Chromium browsers the rim of each glass surface refracts the content behind it, so shapes look bent and magnified near the edge. Recall builds a displacement map for each surface's exact shape and runs it as an SVG filter inside `backdrop-filter`. Safari and Firefox get the same glass with blur, saturation, and highlights.
+- Light: a thin specular rim and a soft sheen follow a light above the screen. Scrolling sweeps it, the mouse pointer moves it, and tilting a phone moves it where the browser reports device orientation.
+- Adaptive tint: each surface checks what sits behind it. Over light content it uses light glass, over dark content dark glass, and over colorful media (like the purple welcome banner) clear glass with a dimming layer and white text. The Save button uses tinted glass to mark the primary action.
+- Soft depth: shadows are faint and diffuse, and they deepen (with a thicker tint) when the glass is over text-heavy content.
+- Shape and motion: radii nest inside each other (a 48px capsule holds 40px buttons; the 28px sidebar holds 18px items). The selected tab is a droplet that stretches as it slides between tabs. The tab bar shrinks to icons while you scroll down and grows back when you scroll up. On phones the search field absorbs the buttons next to it while you type. Menus grow out of their button, sheets spring up from the bottom, and glass squeezes and glows where you touch it. Animations use spring curves.
+- Rules it follows: glass is used only for elements that float above content, and never on top of other glass (notifications sit below the phone toolbar, and menus open upward or sideways instead of under the tab bar).
+- Accessibility: **Settings → Appearance → Reduce transparency**, or the reduce transparency setting on your device, swaps in opaque surfaces. Increase contrast makes them opaque with a stronger edge and no faded text, Windows high-contrast mode gets plain borders, and Reduce motion turns the animations off. Text contrast is tested over white pages, dark mode, busy text, and colorful media.
 
 **On phones:** swipe gestures on flashcards; text fields use 16px text so iPhone Safari does not zoom in when you type; tap targets of about 40px or more; a sticky Save bar on the review screen; notifications at the top so they never cover study buttons; tap-friendly wording instead of keyboard hints; support for notched screens; and an installable home screen app (web app manifest and icons). **Settings → Install on your phone** has an Install button where the browser offers one (Chrome and Edge on Android) and the Add to Home Screen steps for iPhone.
 
@@ -225,8 +259,8 @@ The app uses hash-based URLs (for example `/Flashcards/#/sets`), so refreshing a
 
 ## Testing
 
-- **Unit tests** (`tests/unit`): paste formats (auto, tab, CSV, custom, blocks), vocabulary extraction rules, PDF line reconstruction, the real fixture PDFs run through PDF.js, quiz generation (unique options, exactly one correct answer, fewer options for small sets), written-answer grading, the Leitner schedule (no one-sitting mastery), matching rounds, statistics, and JSON/CSV export and import.
-- **End-to-end tests** (`tests/e2e`): paste import in every format (clipboard button, .csv file, Ctrl+V), Copy terms, upload and edit extracted vocabulary, save and reload, every PDF error case, password unlock, OCR, flashcards (flip, navigate, resume, repeat), quiz with retry, written recall with overrides, matching, spaced repetition with a simulated clock, progress statistics, set editing, duplicate, delete, JSON/CSV export and re-import, full backup/clear/restore, theme persistence, and on a phone-sized screen: navigation without sideways scrolling, flashcard swipes, 16px text fields, the sticky Save bar, and the install manifest and icons.
+- **Unit tests** (`tests/unit`): liquid glass (every glass text color keeps at least 4.5:1 contrast over the worst backdrop that can pick its tone, solid surfaces reach 7:1, tone picking, the lens displacement map, spring curves), streaks (freezes, winning a streak back, milestones), paste formats (auto, tab, CSV, custom, blocks), vocabulary extraction rules, PDF line reconstruction, the real fixture PDFs run through PDF.js, quiz generation (unique options, exactly one correct answer, fewer options for small sets), written-answer grading, the Leitner schedule (no one-sitting mastery), matching rounds, statistics, and JSON/CSV export and import.
+- **End-to-end tests** (`tests/e2e`): streaks with a simulated clock (the daily celebration, a freeze covering a missed day, and winning a streak back over two days), paste import in every format (clipboard button, .csv file, Ctrl+V), Copy terms, upload and edit extracted vocabulary, save and reload, every PDF error case, password unlock, OCR, flashcards (flip, navigate, resume, repeat), quiz with retry, written recall with overrides, matching, spaced repetition with a simulated clock, progress statistics, set editing, duplicate, delete, JSON/CSV export and re-import, full backup/clear/restore, theme persistence, and on a phone-sized screen: liquid glass (tab bar label and search contrast measured from rendered pixels over busy text in light and dark mode and over the welcome banner, clear glass over the banner, the tab bar collapsing and expanding, lensing and the droplet in Chromium, Reduce transparency, increased contrast, and menus staying on screen and clear of the tab bar), navigation without sideways scrolling, flashcard swipes, 16px text fields, the sticky Save bar, and the install manifest and icons.
 - App icons in `public/icons` are generated with `node scripts/make-icons.mjs`.
 - Test PDFs live in `tests/fixtures`. Regenerate them with `node scripts/make-fixtures.mjs`, `python3 scripts/encrypt-fixture.py` (needs `pip install pypdf`), and `node scripts/make-scanned-fixture.mjs`.
 
@@ -235,11 +269,13 @@ The app uses hash-based URLs (for example `/Flashcards/#/sets`), so refreshing a
 ```
 src/
   components/      layout (sidebar, mobile nav, focus layout, search) and UI primitives
+    glass/         liquid glass surfaces, droplet, glass button, and the runtime (lens, tone, light, touch)
   features/
     pdf-import/    dropzone, paste panel, review rows, OCR
     flashcards/  quiz/  written/  matching/   study modes
     progress/      activity chart
     sets/          JSON/CSV transfer helpers
+    streak/        streak card, celebration, header flame, week strip
     study-shared/  setup controls and results screen shared by quiz and written
   hooks/           study session recording
   lib/
@@ -247,6 +283,8 @@ src/
     paste-parser.ts          pasted text formats (auto, tab, CSV, custom, blocks)
     vocabulary-extractor.ts  term/definition detection, cleanup, flags
     spaced-repetition.ts     Leitner boxes and mastery levels
+    streak.ts                streaks, freezes, winning a streak back, milestones
+    glass.ts                 lens displacement map, spring curves, tone picking, contrast math
     quiz.ts  grading.ts  matching.ts  stats.ts  export.ts
     db.ts                    IndexedDB (with in-memory fallback)
     storage.ts               localStorage preferences

@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, type LinkProps } from 'react-router-dom';
 import { Layers, ListChecks, Maximize2, Minimize2, PenLine, Puzzle, X } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { cn } from '../../lib/utils';
+import { Droplet, Glass, glassClass, useGlass } from '../glass/Glass';
 
 const MODES = [
   { mode: 'flashcards', label: 'Flashcards', icon: Layers },
@@ -19,9 +20,15 @@ export function toggleFullscreen() {
   else void document.documentElement.requestFullscreen?.().catch(() => undefined);
 }
 
+/** A round glass button that links somewhere. */
+function GlassLink({ className, ...rest }: LinkProps) {
+  const ref = useGlass<HTMLAnchorElement>({ adaptive: true });
+  return <Link ref={ref} className={glassClass('regular', className as string)} {...rest} />;
+}
+
 /** Distraction-free layout for study modes: no sidebar, just the essentials. */
 export function FocusLayout({ title, backTo, children }: { title: string; backTo: string; children: ReactNode }) {
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
   const [isFullscreen, setIsFullscreen] = useState(Boolean(document.fullscreenElement));
 
   useEffect(() => {
@@ -30,65 +37,62 @@ export function FocusLayout({ title, backTo, children }: { title: string; backTo
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
 
+  const active = MODES.findIndex(({ mode }) => pathname === `/study/${mode}`);
+  const modeLinks = (size: 'sm' | 'lg') =>
+    MODES.map(({ mode, label, icon: Icon }) => (
+      <NavLink
+        key={mode}
+        to={`/study/${mode}${search}`}
+        className={({ isActive }) =>
+          cn(
+            'glass-item relative z-[1] flex items-center justify-center gap-1.5 rounded-full text-xs font-medium',
+            size === 'lg' ? 'h-9 px-3' : 'h-10 px-2',
+            isActive ? 'text-(--glass-active)' : 'text-(--glass-muted) hover:text-(--glass-fg)',
+          )
+        }
+      >
+        <Icon className="size-3.5 shrink-0" aria-hidden /> {label}
+      </NavLink>
+    ));
+
   return (
     <div className="flex min-h-dvh flex-col bg-slate-50 dark:bg-slate-950">
-      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-slate-50/90 pt-[env(safe-area-inset-top)] backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
-        <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-3 sm:px-6">
-          <Link
+      <header data-chrome className="sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
+        <div aria-hidden className="scroll-edge scroll-edge-top" />
+        <div className="relative mx-auto flex h-16 max-w-5xl items-center gap-2 px-3 sm:px-6">
+          <GlassLink
             to={backTo}
             aria-label="Exit study mode"
-            className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="glass-press inline-flex size-11 shrink-0 items-center justify-center rounded-full text-(--glass-fg)"
           >
             <X className="size-5" />
-          </Link>
-          <h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900 sm:text-base dark:text-white">{title}</h1>
-          <nav aria-label="Study modes" className="hidden items-center gap-1 rounded-xl bg-slate-100 p-1 sm:flex dark:bg-slate-800">
-            {MODES.map(({ mode, label, icon: Icon }) => (
-              <NavLink
-                key={mode}
-                to={`/study/${mode}${search}`}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
-                    isActive
-                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-white'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
-                  )
-                }
+          </GlassLink>
+          <h1 className="min-w-0 flex-1 truncate px-1 text-sm font-semibold text-slate-900 sm:text-base dark:text-white">{title}</h1>
+          <Glass as="nav" adaptive aria-label="Study modes" className="hidden grid-cols-4 rounded-full p-1 sm:grid">
+            <Droplet index={active} count={MODES.length} pad={4} className="rounded-full" />
+            {modeLinks('lg')}
+          </Glass>
+          <Glass adaptive className="flex shrink-0 items-center gap-0.5 rounded-full p-0.5">
+            {canFullscreen && (
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen'}
+                title={isFullscreen ? 'Exit full screen (F)' : 'Full screen (F)'}
+                className="glass-item inline-flex size-10 shrink-0 items-center justify-center rounded-full text-(--glass-fg) hover:bg-(--glass-hover)"
               >
-                <Icon className="size-3.5" aria-hidden /> {label}
-              </NavLink>
-            ))}
-          </nav>
-          {canFullscreen && (
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen'}
-            title={isFullscreen ? 'Exit full screen (F)' : 'Full screen (F)'}
-            className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            {isFullscreen ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}
-          </button>
-          )}
-          <ThemeToggle />
+                {isFullscreen ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}
+              </button>
+            )}
+            <ThemeToggle />
+          </Glass>
         </div>
-        <nav aria-label="Study modes" className="flex justify-center gap-1 px-3 pb-2 sm:hidden">
-          {MODES.map(({ mode, label, icon: Icon }) => (
-            <NavLink
-              key={mode}
-              to={`/study/${mode}${search}`}
-              className={({ isActive }) =>
-                cn(
-                  'flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-2.5 text-xs font-medium',
-                  isActive ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white' : 'text-slate-500 dark:text-slate-400',
-                )
-              }
-            >
-              <Icon className="size-3.5" aria-hidden /> {label}
-            </NavLink>
-          ))}
-        </nav>
+        <div className="relative px-3 pb-2 sm:hidden">
+          <Glass as="nav" adaptive aria-label="Study modes" className="mx-auto grid max-w-md grid-cols-4 rounded-full p-1">
+            <Droplet index={active} count={MODES.length} pad={4} className="rounded-full" />
+            {modeLinks('sm')}
+          </Glass>
+        </div>
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:py-10">{children}</main>
     </div>
