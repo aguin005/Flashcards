@@ -123,7 +123,7 @@ export default function Quiz({ cards, pool: distractorPool, setIds, isReview, ba
           <DirectionPicker
             value={direction}
             onChange={setDirection}
-            labels={{ defToTerm: 'Choose the term', termToDef: 'Choose the definition' }}
+            hint="The side you pick from the choices."
           />
           <CountPicker value={count} onChange={setCount} max={Math.max(1, chosenCards.length)} />
         </div>

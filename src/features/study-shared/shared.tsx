@@ -62,21 +62,21 @@ export function PoolPicker({
 export function DirectionPicker({
   value,
   onChange,
-  labels,
+  hint,
 }: {
   value: DirectionPref;
   onChange: (v: DirectionPref) => void;
-  labels: { termToDef: string; defToTerm: string };
+  hint: string;
 }) {
   return (
-    <SetupRow label="Question type">
+    <SetupRow label="Answer with" hint={hint}>
       <Segmented<DirectionPref>
-        label="Question type"
+        label="Answer with"
         value={value}
         onChange={onChange}
         options={[
-          { value: 'definition-to-term', label: labels.defToTerm },
-          { value: 'term-to-definition', label: labels.termToDef },
+          { value: 'definition-to-term', label: 'Term' },
+          { value: 'term-to-definition', label: 'Definition' },
           { value: 'mixed', label: 'Mixed' },
         ]}
       />
@@ -91,9 +91,10 @@ export function CountPicker({ value, onChange, max }: { value: number; onChange:
       <div className="flex items-center gap-2">
         <Segmented<string>
           label="Number of questions"
+          className="min-w-0 flex-1"
           value={String(Math.min(value, max))}
           onChange={(v) => onChange(Number(v))}
-          options={[...presets.map((n) => ({ value: String(n), label: String(n) })), { value: String(max), label: `All ${max}` }]}
+          options={[...presets.map((n) => ({ value: String(n), label: String(n) })), { value: String(max), label: 'All' }]}
         />
         <input
           type="number"

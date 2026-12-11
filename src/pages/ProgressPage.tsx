@@ -96,15 +96,15 @@ export default function ProgressPage() {
                   {pluralize(rangeTotal, 'card')} in the last {range} days
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
                 <Segmented
                   label="Date range"
                   size="sm"
                   value={range}
                   onChange={setRange}
                   options={[
-                    { value: '7', label: 'Last 7 days' },
-                    { value: '30', label: 'Last 30 days' },
+                    { value: '7', label: '7 days' },
+                    { value: '30', label: '30 days' },
                   ]}
                 />
                 <Segmented

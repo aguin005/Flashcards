@@ -130,7 +130,7 @@ export default function Written({ cards, setIds, isReview, backTo }: StudyModePr
           <DirectionPicker
             value={direction}
             onChange={setDirection}
-            labels={{ defToTerm: 'Type the term', termToDef: 'Type the definition' }}
+            hint="The side you type from memory."
           />
           <CountPicker value={count} onChange={setCount} max={Math.max(1, chosenCards.length)} />
         </div>

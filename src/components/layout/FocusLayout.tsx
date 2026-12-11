@@ -45,13 +45,14 @@ export function FocusLayout({ title, backTo, children }: { title: string; backTo
         to={`/study/${mode}${search}`}
         className={({ isActive }) =>
           cn(
-            'glass-item relative z-[1] flex items-center justify-center gap-1.5 rounded-full text-xs font-medium',
-            size === 'lg' ? 'h-9 px-3' : 'h-10 px-2',
+            'glass-item relative z-[1] flex items-center justify-center rounded-full font-medium',
+            // Phones stack the icon over the label, like the tab bar, so all four fit equally.
+            size === 'lg' ? 'h-9 gap-1.5 px-3 text-xs' : 'h-12 flex-col gap-0.5 px-1 text-[11px] leading-4',
             isActive ? 'text-(--glass-active)' : 'text-(--glass-muted) hover:text-(--glass-fg)',
           )
         }
       >
-        <Icon className="size-3.5 shrink-0" aria-hidden /> {label}
+        <Icon className={size === 'lg' ? 'size-3.5 shrink-0' : 'size-5 shrink-0'} aria-hidden /> {label}
       </NavLink>
     ));
 
@@ -72,7 +73,9 @@ export function FocusLayout({ title, backTo, children }: { title: string; backTo
             <Droplet index={active} count={MODES.length} pad={4} className="rounded-full" />
             {modeLinks('lg')}
           </Glass>
-          <Glass adaptive className="flex shrink-0 items-center gap-0.5 rounded-full p-0.5">
+          {/* Phones get neither button: the home screen app is already full screen and the
+              theme lives in Settings. Tablets keep full screen; desktops add the theme. */}
+          <Glass adaptive className={cn('shrink-0 items-center gap-0.5 rounded-full p-0.5', canFullscreen ? 'hidden sm:flex' : 'hidden lg:flex')}>
             {canFullscreen && (
               <button
                 type="button"
@@ -84,7 +87,7 @@ export function FocusLayout({ title, backTo, children }: { title: string; backTo
                 {isFullscreen ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}
               </button>
             )}
-            <ThemeToggle />
+            <ThemeToggle desktopOnly />
           </Glass>
         </div>
         <div className="relative px-3 pb-2 sm:hidden">

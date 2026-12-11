@@ -177,7 +177,7 @@ function TopBar() {
         </div>
         <Glass adaptive className="toolbar-cluster flex shrink-0 items-center gap-0.5 rounded-full p-1">
           <StreakChip />
-          <ThemeToggle />
+          <ThemeToggle desktopOnly />
           <NavLink
             to="/settings"
             aria-label="Settings"

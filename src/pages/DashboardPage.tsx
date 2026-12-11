@@ -118,7 +118,7 @@ export function DashboardPage() {
           </p>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl dark:text-white">{greeting()}</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Link to="/sets/new" className={buttonClass('secondary')}>
             <Plus className="size-4" /> New set
           </Link>

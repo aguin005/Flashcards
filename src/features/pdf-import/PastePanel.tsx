@@ -57,7 +57,7 @@ export function PastePanel({
             'Paste your notes or vocabulary list'
           )}
         </label>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap">
           {onPasteFromClipboard && (
             <Button variant="secondary" size="sm" icon={<ClipboardPaste className="size-4" />} onClick={onPasteFromClipboard}>
               Paste from clipboard
@@ -76,7 +76,7 @@ export function PastePanel({
           onChange={(e) => onChange({ text: e.target.value })}
           placeholder={PLACEHOLDER}
           spellCheck={false}
-          className="min-h-52 resize-y font-mono leading-relaxed sm:min-h-64"
+          className="min-h-52 resize-y pr-12 font-mono leading-relaxed sm:min-h-64"
           data-testid="paste-input"
         />
         {hasText && (
