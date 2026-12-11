@@ -127,6 +127,10 @@ test.describe('Liquid glass', () => {
     // Labels fade out but every tab keeps its name and still works.
     const nav = page.getByRole('navigation', { name: 'Main' }).last();
     await expect(nav.getByRole('link', { name: 'Progress' })).toBeVisible();
+    // Measure once the spring settles: it overshoots slightly on the way down.
+    await bar.evaluate((el) =>
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))),
+    );
     const tab = (await nav.getByRole('link', { name: 'Home' }).boundingBox())!;
     expect(tab.height).toBeGreaterThanOrEqual(44);
 

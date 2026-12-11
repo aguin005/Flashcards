@@ -22,16 +22,6 @@ export function useToday(): number {
   return today;
 }
 
-/** The current time, refreshed every `intervalMs`. */
-export function useNow(intervalMs = 60_000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), intervalMs);
-    return () => window.clearInterval(timer);
-  }, [intervalMs]);
-  return now;
-}
-
 export function useStreak(): StreakState {
   const { sessions } = useAppData();
   const { dailyGoal } = usePrefs();

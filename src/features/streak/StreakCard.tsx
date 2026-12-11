@@ -5,7 +5,8 @@ import { cn, pluralize } from '../../lib/utils';
 import { buttonClass } from '../../components/ui/Button';
 import { Panel } from '../../components/ui/primitives';
 import { FlameMark, formatCountdown, FreezeNotice, WeekStrip, WinBackPanel } from './StreakParts';
-import { useNow, useStreak, useToday } from './useStreak';
+import { useNow } from '../../hooks/useNow';
+import { useStreak, useToday } from './useStreak';
 
 function message(s: StreakState): { headline: string; detail: string } {
   const next = s.current + 1;
