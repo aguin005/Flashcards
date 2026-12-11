@@ -10,7 +10,7 @@ import { dueCards } from '../../lib/stats';
 import { cn } from '../../lib/utils';
 import { Spinner } from '../ui/primitives';
 import { StreakChip } from '../../features/streak/StreakParts';
-import { Droplet, Glass, glassClass, useGlass } from '../glass/Glass';
+import { Droplet, Glass } from '../glass/Glass';
 
 function useDueCount(): number {
   const { sets, progress } = useAppData();
@@ -156,28 +156,17 @@ function MobileNav() {
   );
 }
 
-/** On phones and tablets the logo is the home button, in its own glass circle like the other toolbar items. */
-function GlassHomeLink() {
-  const ref = useGlass<HTMLAnchorElement>({ adaptive: true });
-  return (
-    <Link ref={ref} to="/" aria-label="Recall home" className={glassClass('regular', 'glass-press inline-flex size-12 shrink-0 items-center justify-center rounded-full lg:hidden')}>
-      <Logo compact />
-    </Link>
-  );
-}
-
 function TopBar() {
   return (
     <header data-chrome className="sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
       <div aria-hidden className="scroll-edge scroll-edge-top" />
       <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
-        <GlassHomeLink />
         <div className="min-w-0 flex-1">
           <GlobalSearch />
         </div>
         <Glass adaptive className="toolbar-cluster flex shrink-0 items-center gap-0.5 rounded-full p-1">
           <StreakChip />
-          <ThemeToggle desktopOnly />
+          <ThemeToggle />
           <NavLink
             to="/settings"
             aria-label="Settings"
