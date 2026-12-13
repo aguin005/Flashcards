@@ -128,7 +128,7 @@ export default function Quiz({ cards, pool: distractorPool, setIds, isReview, ba
           <CountPicker value={count} onChange={setCount} max={Math.max(1, chosenCards.length)} />
         </div>
         {capacity < 4 && (
-          <p className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+          <p className="mt-5 rounded-xl bg-warning-50 p-3 text-sm text-warning-900 dark:bg-warning-500/10 dark:text-warning-200">
             This {isReview ? 'review' : 'set'} has only {capacity} distinct answers, so each question will show {capacity} options.
           </p>
         )}
@@ -173,7 +173,7 @@ export default function Quiz({ cards, pool: distractorPool, setIds, isReview, ba
     <div>
       <QuestionHeader index={index} total={questions.length} correct={correctCount} answered={answers.length} label={roundLabel} />
       <Panel className="p-6 sm:p-8" data-testid="quiz-question">
-        <p className="text-xs font-semibold tracking-wide text-slate-400 uppercase">{askingTerm ? 'Definition' : 'Term'}</p>
+        <p className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase">{askingTerm ? 'Definition' : 'Term'}</p>
         <p
           className={cn(
             'mt-2 font-medium break-words text-slate-900 dark:text-white',
@@ -202,8 +202,8 @@ export default function Quiz({ cards, pool: distractorPool, setIds, isReview, ba
                   'flex items-start gap-3 rounded-xl border-2 p-4 text-left transition-colors',
                   !answer &&
                     'border-slate-200 bg-white hover:border-brand-400 hover:bg-brand-50/50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-brand-500 dark:hover:bg-brand-500/10',
-                  answer && isCorrect && 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10',
-                  answer && isChosen && !isCorrect && 'animate-shake border-rose-500 bg-rose-50 dark:bg-rose-500/10',
+                  answer && isCorrect && 'border-success-500 bg-success-50 dark:bg-success-500/10',
+                  answer && isChosen && !isCorrect && 'animate-shake border-danger-500 bg-danger-50 dark:bg-danger-500/10',
                   answer && !isCorrect && !isChosen && 'border-slate-200 opacity-60 dark:border-slate-800',
                 )}
               >
@@ -211,9 +211,9 @@ export default function Quiz({ cards, pool: distractorPool, setIds, isReview, ba
                   className={cn(
                     'flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-semibold',
                     answer && isCorrect
-                      ? 'bg-emerald-600 text-white'
+                      ? 'bg-success-600 text-white'
                       : answer && isChosen
-                        ? 'bg-rose-600 text-white'
+                        ? 'bg-danger-600 text-white'
                         : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
                   )}
                   aria-hidden
@@ -232,8 +232,8 @@ export default function Quiz({ cards, pool: distractorPool, setIds, isReview, ba
             className={cn(
               'mt-6 animate-fade-in rounded-xl p-4 text-sm',
               answer.correct
-                ? 'bg-emerald-50 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-100'
-                : 'bg-rose-50 text-rose-900 dark:bg-rose-500/10 dark:text-rose-100',
+                ? 'bg-success-50 text-success-900 dark:bg-success-500/10 dark:text-success-100'
+                : 'bg-danger-50 text-danger-900 dark:bg-danger-500/10 dark:text-danger-100',
             )}
             data-testid="quiz-feedback"
           >
@@ -263,7 +263,7 @@ export default function Quiz({ cards, pool: distractorPool, setIds, isReview, ba
       <p className="sr-only" aria-live="polite">
         {answer ? (answer.correct ? 'Correct' : `Incorrect. The answer is ${current.answer}`) : ''}
       </p>
-      <p className="mt-4 text-center text-xs text-slate-400">{pluralize(questions.length - index - 1, 'question')} left</p>
+      <p className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">{pluralize(questions.length - index - 1, 'question')} left</p>
     </div>
   );
 }

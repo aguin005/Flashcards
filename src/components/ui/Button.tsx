@@ -15,18 +15,19 @@ export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon' | 'icon-sm';
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    'bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:bg-brand-800 disabled:bg-brand-600/50 dark:disabled:bg-brand-600/40',
+    'bg-brand-600 text-white shadow-tinted shadow-brand-600/40 hover:bg-brand-700 active:bg-brand-800 disabled:bg-brand-600/50 disabled:shadow-none dark:disabled:bg-brand-600/40',
   secondary:
     'bg-white text-slate-800 border border-slate-200 shadow-sm hover:bg-slate-50 hover:border-slate-300 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700 dark:hover:bg-slate-700',
   outline:
     'border border-brand-200 text-brand-700 hover:bg-brand-50 dark:border-brand-800 dark:text-brand-300 dark:hover:bg-brand-950',
   ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white',
-  danger: 'bg-rose-600 text-white shadow-sm hover:bg-rose-700 active:bg-rose-800 disabled:bg-rose-600/50',
-  success: 'bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 active:bg-emerald-800 disabled:bg-emerald-600/50',
+  danger: 'bg-danger-600 text-white shadow-tinted shadow-danger-600/40 hover:bg-danger-700 active:bg-danger-800 disabled:bg-danger-600/50 disabled:shadow-none',
+  // 700, not 600: white text on success-600 is only 3.8:1.
+  success: 'bg-success-700 text-white shadow-tinted shadow-success-700/40 hover:bg-success-800 active:bg-success-900 disabled:bg-success-700/50 disabled:shadow-none',
   learning:
-    'border border-amber-300 bg-white text-amber-800 shadow-sm hover:bg-amber-50 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-amber-500/10',
+    'border border-warning-300 bg-white text-warning-800 shadow-sm hover:bg-warning-50 dark:border-warning-700 dark:bg-slate-900 dark:text-warning-200 dark:hover:bg-warning-500/10',
   known:
-    'border border-emerald-300 bg-white text-emerald-800 shadow-sm hover:bg-emerald-50 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-200 dark:hover:bg-emerald-500/10',
+    'border border-success-300 bg-white text-success-800 shadow-sm hover:bg-success-50 dark:border-success-700 dark:bg-slate-900 dark:text-success-200 dark:hover:bg-success-500/10',
 };
 
 const SIZES: Record<ButtonSize, string> = {

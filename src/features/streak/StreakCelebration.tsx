@@ -72,7 +72,7 @@ export function StreakCelebration() {
         <div className="flex max-h-[90dvh] flex-col overflow-y-auto px-5 pt-6 pb-5 text-center">
           <FlameMark lit className="mx-auto size-20 animate-flame-in [transform-origin:50%_90%]" />
           <h2 id={titleId} className="mt-2 flex animate-rise-in flex-col items-center">
-            <span className="text-6xl leading-none font-extrabold tracking-tight text-orange-600 tabular-nums dark:text-orange-400" data-testid="celebration-count">
+            <span className="text-6xl leading-none font-extrabold tracking-tight text-streak-600 tabular-nums dark:text-streak-400" data-testid="celebration-count">
               {current}
             </span>
             <span className="mt-1.5 text-xl font-bold">day streak</span>
@@ -82,14 +82,14 @@ export function StreakCelebration() {
           {(milestone || streak.freezeEarnedToday) && (
             <ul className="mt-4 space-y-2 text-left">
               {milestone && (
-                <li className="flex items-center gap-3 rounded-xl bg-orange-50 px-3 py-2.5 text-sm font-medium text-orange-900 dark:bg-orange-500/10 dark:text-orange-100">
-                  <Award className="size-5 shrink-0 text-orange-600 dark:text-orange-400" aria-hidden />
+                <li className="flex items-center gap-3 rounded-xl bg-streak-50 px-3 py-2.5 text-sm font-medium text-streak-900 dark:bg-streak-500/10 dark:text-streak-100">
+                  <Award className="size-5 shrink-0 text-streak-600 dark:text-streak-400" aria-hidden />
                   You reached the {current}-day milestone
                 </li>
               )}
               {streak.freezeEarnedToday && (
-                <li className="flex items-center gap-3 rounded-xl bg-sky-50 px-3 py-2.5 text-sm font-medium text-sky-900 dark:bg-sky-500/10 dark:text-sky-100">
-                  <Snowflake className="size-5 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden />
+                <li className="flex items-center gap-3 rounded-xl bg-info-50 px-3 py-2.5 text-sm font-medium text-info-900 dark:bg-info-500/10 dark:text-info-100">
+                  <Snowflake className="size-5 shrink-0 text-info-600 dark:text-info-400" aria-hidden />
                   You earned a streak freeze
                 </li>
               )}

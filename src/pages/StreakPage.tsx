@@ -25,8 +25,8 @@ function when(date: number, today: number): string {
 }
 
 const BAND: Record<string, string> = {
-  studied: 'bg-orange-100 dark:bg-orange-500/20',
-  frozen: 'bg-sky-100 dark:bg-sky-500/20',
+  studied: 'bg-streak-100 dark:bg-streak-500/20',
+  frozen: 'bg-info-100 dark:bg-info-500/20',
   restored: 'bg-brand-100 dark:bg-brand-500/25',
 };
 
@@ -130,22 +130,22 @@ function Calendar({ streak, today }: { streak: StreakState; today: number }) {
                   className={cn(
                     'flex size-9 items-center justify-center rounded-full text-sm font-bold tabular-nums',
                     status === 'studied'
-                      ? 'bg-orange-700 text-white'
-                      : 'border-2 border-dashed border-orange-400 text-orange-800 dark:text-orange-200',
+                      ? 'bg-streak-700 text-white'
+                      : 'border-2 border-dashed border-streak-400 text-streak-800 dark:text-streak-200',
                   )}
                 >
                   {dayNum}
                 </span>
               ) : status === 'frozen' ? (
-                <Snowflake aria-hidden className="size-[18px] text-sky-700 dark:text-sky-300" strokeWidth={2.25} />
+                <Snowflake aria-hidden className="size-[18px] text-info-700 dark:text-info-300" strokeWidth={2.25} />
               ) : (
                 <span
                   aria-hidden
                   className={cn(
                     'text-sm tabular-nums',
-                    status === 'studied' && 'font-semibold text-orange-900 dark:text-orange-100',
+                    status === 'studied' && 'font-semibold text-streak-900 dark:text-streak-100',
                     status === 'restored' && 'font-semibold text-brand-900 dark:text-brand-100',
-                    status === 'missed' && 'text-slate-400 line-through dark:text-slate-500',
+                    status === 'missed' && 'text-slate-500 line-through dark:text-slate-400',
                     (status === 'empty' || status === 'future') && 'text-slate-600 dark:text-slate-400',
                   )}
                 >
@@ -159,16 +159,16 @@ function Calendar({ streak, today }: { streak: StreakState; today: number }) {
 
       <ul className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
         <li className="flex items-center gap-1.5">
-          <span className="size-3.5 rounded bg-orange-100 ring-1 ring-orange-300 dark:bg-orange-500/20 dark:ring-orange-500/40" /> Studied
+          <span className="size-3.5 rounded bg-streak-100 ring-1 ring-streak-300 dark:bg-streak-500/20 dark:ring-streak-500/40" /> Studied
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="size-3.5 rounded bg-sky-100 ring-1 ring-sky-300 dark:bg-sky-500/20 dark:ring-sky-500/40" /> Freeze used
+          <span className="size-3.5 rounded bg-info-100 ring-1 ring-info-300 dark:bg-info-500/20 dark:ring-info-500/40" /> Freeze used
         </li>
         <li className="flex items-center gap-1.5">
           <span className="size-3.5 rounded bg-brand-100 ring-1 ring-brand-300 dark:bg-brand-500/25 dark:ring-brand-500/40" /> Won back
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="size-3.5 rounded-full bg-orange-700" /> Today
+          <span className="size-3.5 rounded-full bg-streak-700" /> Today
         </li>
       </ul>
     </Panel>
@@ -180,14 +180,14 @@ function Freezes({ streak, today }: { streak: StreakState; today: number }) {
     <Panel className="p-5" data-testid="streak-freezes">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-slate-900 dark:text-white">Streak freezes</h2>
-        <span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800 dark:bg-sky-500/15 dark:text-sky-200">
+        <span className="rounded-full bg-info-50 px-2.5 py-1 text-xs font-semibold text-info-800 dark:bg-info-500/15 dark:text-info-200">
           {streak.freezes} of {MAX_FREEZES}
         </span>
       </div>
       <div className="mt-4 flex items-center gap-3">
         {Array.from({ length: MAX_FREEZES }, (_, i) =>
           i < streak.freezes ? (
-            <span key={i} role="img" aria-label="Freeze ready" className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">
+            <span key={i} role="img" aria-label="Freeze ready" className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-info-100 text-info-700 dark:bg-info-500/20 dark:text-info-300">
               <Snowflake className="size-6" aria-hidden />
             </span>
           ) : (
@@ -229,8 +229,8 @@ function Milestones({ streak, today }: { streak: StreakState; today: number }) {
                 aria-hidden
                 className={cn(
                   'flex size-12 items-center justify-center rounded-full',
-                  reached && 'bg-orange-500 text-white',
-                  isNext && 'border-2 border-dashed border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-500/10 dark:text-orange-300',
+                  reached && 'bg-streak-500 text-white',
+                  isNext && 'border-2 border-dashed border-streak-500 bg-streak-50 text-streak-700 dark:bg-streak-500/10 dark:text-streak-300',
                   !reached && !isNext && 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
                 )}
               >

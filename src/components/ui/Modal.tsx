@@ -73,7 +73,7 @@ export function Modal({
       )}
     >
       {open && (
-        <div className="flex max-h-[85vh] flex-col">
+        <div className="flex max-h-[85svh] flex-col">
           <div className="flex items-start justify-between gap-4 px-6 pt-6">
             <div>
               <h2 className="text-lg font-semibold">{title}</h2>

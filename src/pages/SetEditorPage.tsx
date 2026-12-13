@@ -171,7 +171,7 @@ export default function SetEditorPage() {
     <div>
       <Link
         to={backTo}
-        className="mb-2 inline-flex items-center gap-1.5 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+        className="mb-2 -ml-2.5 inline-flex items-center gap-1.5 rounded-lg py-2 pr-3 pl-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
       >
         <ArrowLeft className="size-4" /> {existing ? existing.title : 'My Study Sets'}
       </Link>
@@ -258,7 +258,7 @@ export default function SetEditorPage() {
       </button>
 
       {errors.length > 0 && (
-        <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+        <div role="alert" className="mt-4 rounded-xl border border-danger-200 bg-danger-50 p-4 text-sm text-danger-800 dark:border-danger-900 dark:bg-danger-950/30 dark:text-danger-200">
           {errors.map((e) => (
             <p key={e} className="flex items-start gap-2">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {e}
@@ -305,9 +305,9 @@ const EditorRow = memo(function EditorRow({
 }) {
   const [showMore, setShowMore] = useState(Boolean(row.example || row.alternates || row.sourcePage));
   return (
-    <Panel className={cn('p-4', invalid && 'ring-2 ring-rose-300 dark:ring-rose-800')} data-testid="editor-row">
+    <Panel className={cn('p-4', invalid && 'ring-2 ring-danger-300 dark:ring-danger-800')} data-testid="editor-row">
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-xs font-semibold text-slate-400 tabular-nums">{index + 1}</span>
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">{index + 1}</span>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -321,7 +321,7 @@ const EditorRow = memo(function EditorRow({
             type="button"
             onClick={() => onRemove(row.key)}
             aria-label={`Delete card ${index + 1}`}
-            className="inline-flex size-10 items-center justify-center rounded-lg text-slate-400 sm:size-8 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
+            className="inline-flex size-10 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 sm:size-8 hover:bg-danger-50 hover:text-danger-600 dark:hover:bg-danger-500/10"
           >
             <Trash className="size-4" />
           </button>

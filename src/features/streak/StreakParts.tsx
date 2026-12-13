@@ -16,9 +16,9 @@ export function FlameMark({ lit, className }: { lit: boolean; className?: string
         d={FLAME_PATH}
         strokeWidth={1.5}
         strokeLinejoin="round"
-        className={lit ? 'fill-orange-500 stroke-orange-600' : 'fill-slate-200 stroke-slate-400 dark:fill-slate-700 dark:stroke-slate-500'}
+        className={lit ? 'fill-streak-500 stroke-streak-600' : 'fill-slate-200 stroke-slate-400 dark:fill-slate-700 dark:stroke-slate-500'}
       />
-      <path d={FLAME_PATH} transform="translate(6 9.6) scale(0.5)" className={lit ? 'fill-amber-200' : 'fill-slate-50 dark:fill-slate-800'} />
+      <path d={FLAME_PATH} transform="translate(6 9.6) scale(0.5)" className={lit ? 'fill-streak-glow' : 'fill-slate-50 dark:fill-slate-800'} />
     </svg>
   );
 }
@@ -106,11 +106,11 @@ export function WeekStrip({ streak, today, animateToday }: { streak: StreakState
               data-status={status}
               className={cn(
                 'flex size-9 items-center justify-center rounded-full',
-                status === 'studied' && 'bg-orange-500 text-white',
-                status === 'frozen' && 'bg-sky-500 text-white',
+                status === 'studied' && 'bg-streak-500 text-white',
+                status === 'frozen' && 'bg-info-500 text-white',
                 status === 'restored' && 'bg-brand-600 text-white',
                 status === 'missed' && 'border-2 border-slate-300 bg-white text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400',
-                status === 'today' && 'border-2 border-dashed border-orange-400 bg-orange-50 dark:bg-orange-500/10',
+                status === 'today' && 'border-2 border-dashed border-streak-400 bg-streak-50 dark:bg-streak-500/10',
                 (status === 'future' || status === 'empty') && 'bg-slate-100 dark:bg-slate-800',
                 isToday && animateToday && status === 'studied' && 'animate-dot-in',
               )}
@@ -134,15 +134,15 @@ export function FreezeNotice({ dates }: { dates: number[] }) {
   const names = joinWords(dates.map((d) => weekdayName(d)));
   return (
     <div
-      className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 p-3.5 dark:border-sky-500/30 dark:bg-sky-500/10"
+      className="flex items-start gap-3 rounded-xl border border-info-200 bg-info-50 p-3.5 dark:border-info-500/30 dark:bg-info-500/10"
       data-testid="freeze-notice"
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-info-100 text-info-700 dark:bg-info-500/20 dark:text-info-300">
         <Snowflake className="size-5" aria-hidden />
       </span>
       <div className="text-sm">
-        <p className="font-semibold text-sky-950 dark:text-sky-100">Your streak is safe</p>
-        <p className="mt-0.5 text-sky-900 dark:text-sky-200">
+        <p className="font-semibold text-info-950 dark:text-info-100">Your streak is safe</p>
+        <p className="mt-0.5 text-info-900 dark:text-info-200">
           {dates.length === 1 ? 'A streak freeze' : 'Streak freezes'} covered {names}.
         </p>
       </div>
@@ -168,7 +168,7 @@ export function WinBackPanel({ winBack, today }: { winBack: WinBack; today: numb
           <li key={d.date} className="rounded-lg bg-white p-2.5 dark:bg-slate-900">
             <div className="text-sm font-semibold text-slate-900 dark:text-white">{relativeDay(d.date, today)}</div>
             {d.met ? (
-              <div className="mt-0.5 flex items-center gap-1 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+              <div className="mt-0.5 flex items-center gap-1 text-sm font-medium text-success-700 dark:text-success-300">
                 <Check className="size-4" strokeWidth={3} aria-hidden /> Goal met
               </div>
             ) : d.date === today ? (

@@ -39,7 +39,7 @@ function message(s: StreakState): { headline: string; detail: string } {
 function StatusPill({ streak, now }: { streak: StreakState; now: number }) {
   if (streak.studiedToday) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+      <span className="inline-flex items-center gap-1 rounded-full bg-success-50 px-2.5 py-1 text-xs font-semibold text-success-700 dark:bg-success-500/15 dark:text-success-300">
         <Check className="size-3.5" strokeWidth={3} aria-hidden /> Done today
       </span>
     );
@@ -48,7 +48,7 @@ function StatusPill({ streak, now }: { streak: StreakState; now: number }) {
   const left = formatCountdown(msUntilMidnight(now));
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-1 text-xs font-semibold text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
+      className="inline-flex items-center gap-1 rounded-full bg-streak-50 px-2.5 py-1 text-xs font-semibold text-streak-700 dark:bg-streak-500/15 dark:text-streak-300"
       data-testid="streak-countdown"
     >
       <Clock className="size-3.5" strokeWidth={2.5} aria-hidden />
@@ -67,9 +67,12 @@ export function StreakCard({ dueCount }: { dueCount: number }) {
     <Panel className="p-5" data-testid="streak-card">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:gap-8">
         <div className="flex min-w-0 flex-1 items-start gap-4">
-          <FlameMark lit={streak.studiedToday} className="size-12 shrink-0" />
+          {/* Wide screens: a big flame beside the text, with the week strip to the right.
+              Narrower: the flame joins the count row, so every block starts on one edge. */}
+          <FlameMark lit={streak.studiedToday} className="hidden size-12 shrink-0 lg:block" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <FlameMark lit={streak.studiedToday} className="-my-1 -ml-0.5 size-8 shrink-0 lg:hidden" />
               <span className="text-3xl leading-none font-extrabold tracking-tight text-slate-900 tabular-nums dark:text-white" data-testid="streak-count">
                 {streak.current}
               </span>
@@ -96,7 +99,7 @@ export function StreakCard({ dueCount }: { dueCount: number }) {
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
         <p className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400" data-testid="freeze-count">
-          <Snowflake className="size-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden />
+          <Snowflake className="size-4 shrink-0 text-info-600 dark:text-info-400" aria-hidden />
           {streak.freezes > 0
             ? `${pluralize(streak.freezes, 'streak freeze')} ready${streak.freezes >= MAX_FREEZES ? ', the most you can hold' : ''}`
             : `No freezes ready. Earn one at ${streak.nextFreezeAt} days in a row.`}

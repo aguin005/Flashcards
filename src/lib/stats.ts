@@ -80,6 +80,15 @@ export function dueCards(sets: readonly StudySet[], progress: ProgressMap, now =
   return out.sort((a, b) => (progress[a.id]?.nextReviewAt ?? 0) - (progress[b.id]?.nextReviewAt ?? 0));
 }
 
+/** Due cards that were already due before today started: the ones slipping. */
+export function overdueCount(due: readonly StudyCard[], progress: ProgressMap, now = Date.now()): number {
+  const today = startOfDay(now);
+  return due.filter((c) => {
+    const at = progress[c.id]?.nextReviewAt;
+    return at != null && at < today;
+  }).length;
+}
+
 export function upcomingReviews(sets: readonly StudySet[], progress: ProgressMap, now = Date.now()) {
   const endToday = addDays(startOfDay(now), 1);
   const endTomorrow = addDays(endToday, 1);

@@ -50,10 +50,10 @@ export type BadgeTone = 'slate' | 'brand' | 'green' | 'amber' | 'red' | 'sky' | 
 const BADGE_TONES: Record<BadgeTone, string> = {
   slate: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
   brand: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
-  green: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-  amber: 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
-  red: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
-  sky: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
+  green: 'bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-300',
+  amber: 'bg-warning-50 text-warning-800 dark:bg-warning-500/15 dark:text-warning-300',
+  red: 'bg-danger-50 text-danger-700 dark:bg-danger-500/15 dark:text-danger-300',
+  sky: 'bg-info-50 text-info-700 dark:bg-info-500/15 dark:text-info-300',
   violet: 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
 };
 
@@ -159,9 +159,9 @@ export function ProgressBar({
   const pct = Math.round(Math.min(1, Math.max(0, value)) * 100);
   const tones = {
     brand: 'bg-brand-600 dark:bg-brand-500',
-    green: 'bg-emerald-500',
-    amber: 'bg-amber-500',
-    red: 'bg-rose-500',
+    green: 'bg-success-500',
+    amber: 'bg-warning-500',
+    red: 'bg-danger-500',
   };
   return (
     <div
@@ -283,7 +283,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.value)}
           className={cn(
             'inline-flex items-center justify-center gap-1.5 rounded-lg text-center leading-tight font-medium text-balance transition-colors',
-            size === 'sm' ? 'min-h-10 px-2 py-1.5 text-xs sm:min-h-0 sm:px-2.5 sm:py-1' : 'min-h-11 px-2 py-1.5 text-sm sm:min-h-0 sm:px-3',
+            size === 'sm' ? 'min-h-10 px-1 py-1.5 text-xs sm:min-h-0 sm:px-2.5 sm:py-1' : 'min-h-11 px-2 py-1.5 text-sm sm:min-h-0 sm:px-3',
             value === o.value
               ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-white'
               : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',

@@ -224,7 +224,7 @@ test.describe('Phone fit with long content', () => {
     expect(errors).toEqual([]);
   });
 
-  test('zoom out is off, the toolbars are trimmed, and tabs share the width equally', async ({ page }) => {
+  test('zoom out is off, the top bar has no logo button, and tabs share the width equally', async ({ page }) => {
     await page.goto('#/');
     // Pinch zoom in still works for accessibility; zooming out past the page does not.
     const viewport = await page.locator('meta[name=viewport]').getAttribute('content');
@@ -232,16 +232,16 @@ test.describe('Phone fit with long content', () => {
     expect(viewport).not.toMatch(/user-scalable=no|maximum-scale/);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).touchAction)).toBe('manipulation');
 
-    // Phones get no theme button in the top bar (System follows the phone; Settings has the rest).
+    // Phones have no logo button in the top bar (Home is in the tab bar); search fills that space.
     const banner = page.getByRole('banner');
+    await expect(banner.getByRole('link', { name: 'Recall home' })).toHaveCount(0);
+    await expect(banner.getByRole('combobox', { name: 'Search study sets' })).toBeVisible();
+    await expect(banner.getByRole('button', { name: /^Theme:/ })).toBeVisible();
     await expect(banner.getByRole('link', { name: 'Settings' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Theme:/ })).toHaveCount(0);
 
     const setId = await createManualSet(page, 'Spanish', SPANISH);
     await page.goto(`#/study/quiz?set=${setId}`);
     await expect(page.getByTestId('start-quiz')).toBeVisible();
-    // Neither full screen nor the theme button on a phone's study screen.
-    await expect(page.getByRole('button', { name: /full screen|^Theme:/i })).toHaveCount(0);
 
     // The four study modes are equal and every label fits inside its tab.
     const modes = page.getByRole('navigation', { name: 'Study modes' }).getByRole('link');

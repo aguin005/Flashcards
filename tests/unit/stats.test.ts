@@ -8,6 +8,7 @@ import {
   masteryCounts,
   mostMissed,
   overallAccuracy,
+  overdueCount,
 } from '../../src/lib/stats';
 import { applyReview, DAY } from '../../src/lib/spaced-repetition';
 import { addDays, startOfDay } from '../../src/lib/utils';
@@ -56,5 +57,19 @@ describe('statistics', () => {
     expect(dueCards([set], progress, NOW).map((c) => c.id)).toEqual(['a', 'b']);
     expect(dueCards([set], progress, t0 + 1000).map((c) => c.id)).toEqual([]);
     expect(mostMissed([set], progress).map((m) => [m.card.id, m.progress.incorrect])).toEqual([['a', 2]]);
+  });
+});
+
+describe('overdueCount', () => {
+  it('counts only due cards that were due before today began', () => {
+    const today = startOfDay(NOW);
+    const progress = {
+      a: { nextReviewAt: today - DAY },
+      b: { nextReviewAt: today + 3600_000 },
+      c: { nextReviewAt: today - 1 },
+    } as unknown as Parameters<typeof overdueCount>[1];
+    const due = ['a', 'b', 'c', 'd'].map((id) => ({ id, term: id, definition: id, createdAt: 0, setId: 's1', setTitle: 'Bio' }));
+    expect(overdueCount(due, progress, NOW)).toBe(2);
+    expect(overdueCount([], progress, NOW)).toBe(0);
   });
 });

@@ -35,7 +35,7 @@ test.describe('PDF upload and vocabulary extraction', () => {
     await page.getByLabel('Search extracted entries').fill('gene');
     await expect(page.getByTestId('entry-row')).toHaveCount(2); // Allele, Genotype ("genetic")
     await page.getByLabel('Search extracted entries').fill('');
-    await page.getByRole('radio', { name: /Needs review/ }).click();
+    await page.getByRole('radio', { name: /Needs review|Flagged/ }).click();
     await expect(page.getByTestId('entry-row')).toHaveCount(3);
     await page.getByRole('radio', { name: /^All/ }).click();
 
