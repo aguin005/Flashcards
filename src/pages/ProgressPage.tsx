@@ -62,7 +62,7 @@ export default function ProgressPage() {
         <StatTile
           label="Study streak"
           value={pluralize(streak.current, 'day')}
-          icon={<Flame className={streak.studiedToday ? 'size-5 text-orange-500' : 'size-5'} aria-hidden />}
+          icon={<Flame className={streak.studiedToday ? 'size-5 text-streak-500' : 'size-5'} aria-hidden />}
           hint={
             <Link to="/streak" className="font-medium text-brand-700 hover:underline dark:text-brand-300" data-testid="progress-streak-link">
               {streak.studiedToday ? 'Studied today' : streak.current ? 'Study today to keep it' : 'Study today to start one'}

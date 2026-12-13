@@ -314,7 +314,7 @@ export default function ImportReviewPage() {
     <div>
       <Link
         to={isText ? '/upload?mode=paste' : '/upload'}
-        className="mb-2 inline-flex items-center gap-1.5 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+        className="mb-2 -ml-2.5 inline-flex items-center gap-1.5 rounded-lg py-2 pr-3 pl-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
       >
         <ArrowLeft className="size-4" /> Upload
       </Link>
@@ -360,7 +360,7 @@ export default function ImportReviewPage() {
       </div>
 
       {pagesWithoutText > 0 && !record.usedOcr && (
-        <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+        <div className="mb-4 flex items-start gap-3 rounded-xl border border-warning-200 bg-warning-50 p-4 text-sm text-warning-900 dark:border-warning-900 dark:bg-warning-950/30 dark:text-warning-200">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           {pluralize(pagesWithoutText, 'page')} had no selectable text, likely scanned images. Terms on those pages were not
           detected.
@@ -405,7 +405,18 @@ export default function ImportReviewPage() {
                 options={[
                   { value: 'all', label: `All ${entries.length}` },
                   { value: 'selected', label: `Selected ${selected.length}` },
-                  { value: 'review', label: `Needs review ${reviewCount}` },
+                  {
+                    value: 'review',
+                    // Short on phones so every option fits on one line.
+                    label: (
+                      <span>
+                        <span className="sm:hidden" title="Needs review">
+                          Flagged
+                        </span>
+                        <span className="hidden sm:inline">Needs review</span> {reviewCount}
+                      </span>
+                    ),
+                  },
                   { value: 'duplicates', label: `Duplicates ${duplicateIds.size}` },
                   { value: 'incomplete', label: 'Incomplete' },
                 ]}
@@ -430,7 +441,7 @@ export default function ImportReviewPage() {
                 icon={<Trash className="size-4" />}
                 onClick={deleteSelected}
                 disabled={selected.length === 0}
-                className="text-rose-600 dark:text-rose-400"
+                className="text-danger-600 dark:text-danger-400"
               >
                 Delete selected
               </Button>
@@ -504,7 +515,7 @@ export default function ImportReviewPage() {
           )}
         </div>
         {validation && (
-          <p role="alert" className="mt-4 flex items-start gap-2 text-sm text-rose-700 dark:text-rose-300">
+          <p role="alert" className="mt-4 flex items-start gap-2 text-sm text-danger-700 dark:text-danger-300">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {validation}
           </p>
         )}

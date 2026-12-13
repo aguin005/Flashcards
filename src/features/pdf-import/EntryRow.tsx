@@ -81,7 +81,7 @@ export const EntryRow = memo(function EntryRow({
           value={entry.definition}
           placeholder="Definition (not found in the document)"
           onChange={(e) => onChange(entry.id, { definition: e.target.value })}
-          className={cn(missingDefinition && 'border-rose-300 dark:border-rose-800')}
+          className={cn(missingDefinition && 'border-danger-300 dark:border-danger-800')}
           data-testid="entry-definition"
         />
       </div>
@@ -128,7 +128,7 @@ function DeleteButton({ label, onClick }: { label: string; onClick: () => void }
       type="button"
       onClick={onClick}
       aria-label={`Delete ${label}`}
-      className="inline-flex size-11 items-center justify-center rounded-lg text-slate-400 sm:size-9 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
+      className="inline-flex size-11 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 sm:size-9 hover:bg-danger-50 hover:text-danger-600 dark:hover:bg-danger-500/10"
     >
       <Trash className="size-4" />
     </button>

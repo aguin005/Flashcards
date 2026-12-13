@@ -22,7 +22,7 @@ function DueBadge({ count, className }: { count: number; className?: string }) {
   return (
     <span
       className={cn(
-        'inline-flex min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] leading-5 font-semibold text-white tabular-nums',
+        'inline-flex min-w-5 items-center justify-center rounded-full bg-danger-600 px-1.5 text-xs leading-5 font-semibold text-white tabular-nums',
         className,
       )}
       aria-label={`${count} due`}
@@ -141,14 +141,14 @@ function MobileNav() {
             end={item.to === '/'}
             className={({ isActive }) =>
               cn(
-                'glass-item tab-item relative z-[1] flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] leading-4 font-medium',
+                'glass-item tab-item relative z-[1] flex flex-col items-center justify-center gap-0.5 rounded-full text-xs leading-4 font-medium',
                 isActive ? 'text-(--glass-active)' : 'text-(--glass-muted)',
               )
             }
           >
             <item.icon className="size-5 shrink-0" aria-hidden />
             <span className="tab-label">{item.short}</span>
-            {item.to === '/review' && <DueBadge count={due} className="absolute top-0.5 left-1/2 ml-2 text-[10px]" />}
+            {item.to === '/review' && <DueBadge count={due} className="absolute top-0.5 left-1/2 ml-2" />}
           </NavLink>
         ))}
       </Glass>
@@ -184,7 +184,7 @@ export function StorageBanner() {
   const { persistent, loadError } = useAppData();
   if (loadError) {
     return (
-      <div role="alert" className="mb-6 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+      <div role="alert" className="mb-6 flex items-start gap-3 rounded-xl border border-danger-200 bg-danger-50 p-4 text-sm text-danger-800 dark:border-danger-900 dark:bg-danger-950/40 dark:text-danger-200">
         <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
         <div>
           <p className="font-medium">Your saved data could not be loaded.</p>
@@ -195,7 +195,7 @@ export function StorageBanner() {
   }
   if (!persistent) {
     return (
-      <div role="alert" className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+      <div role="alert" className="mb-6 flex items-start gap-3 rounded-xl border border-warning-200 bg-warning-50 p-4 text-sm text-warning-900 dark:border-warning-900 dark:bg-warning-950/40 dark:text-warning-200">
         <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
         <div>
           <p className="font-medium">Browser storage is unavailable.</p>

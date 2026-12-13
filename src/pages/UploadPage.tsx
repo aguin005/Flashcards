@@ -413,7 +413,7 @@ export default function UploadPage() {
         <aside className="space-y-4">
           <Panel className="p-5">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-              <ShieldCheck className="size-4 text-emerald-600" aria-hidden /> Processed on your device
+              <ShieldCheck className="size-4 text-success-600" aria-hidden /> Processed on your device
             </h2>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
               Your PDF or text is read inside this browser tab. It is never uploaded to a server.
@@ -516,7 +516,7 @@ function ErrorCard({
   return (
     <Panel className="p-6" role="alert" data-testid="upload-error" data-code={stage.code}>
       <div className="flex items-start gap-4">
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-300">
           <Icon className="size-5" aria-hidden />
         </div>
         <div className="min-w-0 flex-1">

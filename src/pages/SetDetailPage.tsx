@@ -156,7 +156,7 @@ export default function SetDetailPage() {
     <div>
       <Link
         to="/sets"
-        className="mb-2 inline-flex items-center gap-1.5 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+        className="mb-2 -ml-2.5 inline-flex items-center gap-1.5 rounded-lg py-2 pr-3 pl-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
       >
         <ArrowLeft className="size-4" /> My Study Sets
       </Link>

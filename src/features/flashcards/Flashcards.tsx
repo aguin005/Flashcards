@@ -246,13 +246,13 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
           <p className="mt-2 text-slate-600 dark:text-slate-400">No starred cards in this set. Star difficult terms to study them here.</p>
         ) : (
           <div className="mx-auto mt-6 grid max-w-md grid-cols-3 gap-3">
-            <div className="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-500/10">
-              <div className="text-2xl font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">{knownCount}</div>
-              <div className="text-xs text-emerald-800 dark:text-emerald-300">Know it</div>
+            <div className="rounded-xl bg-success-50 p-3 dark:bg-success-500/10">
+              <div className="text-2xl font-semibold text-success-700 tabular-nums dark:text-success-300">{knownCount}</div>
+              <div className="text-xs text-success-800 dark:text-success-300">Know it</div>
             </div>
-            <div className="rounded-xl bg-amber-50 p-3 dark:bg-amber-500/10">
-              <div className="text-2xl font-semibold text-amber-700 tabular-nums dark:text-amber-300">{learningCount}</div>
-              <div className="text-xs text-amber-800 dark:text-amber-300">Still learning</div>
+            <div className="rounded-xl bg-warning-50 p-3 dark:bg-warning-500/10">
+              <div className="text-2xl font-semibold text-warning-700 tabular-nums dark:text-warning-300">{learningCount}</div>
+              <div className="text-xs text-warning-800 dark:text-warning-300">Still learning</div>
             </div>
             <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-800">
               <div className="text-2xl font-semibold text-slate-700 tabular-nums dark:text-slate-200">{skipped}</div>
@@ -305,8 +305,8 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
           {state.round > 1 && <span className="ml-2 text-slate-500">Round {state.round}</span>}
         </span>
         <span className="flex items-center gap-3 text-xs tabular-nums">
-          <span className="text-amber-700 dark:text-amber-300">{state.learning.length} learning</span>
-          <span className="text-emerald-700 dark:text-emerald-300">{state.known.length} known</span>
+          <span className="text-warning-700 dark:text-warning-300">{state.learning.length} learning</span>
+          <span className="text-success-700 dark:text-success-300">{state.known.length} known</span>
         </span>
       </div>
       <ProgressBar value={(state.index + 1) / total} size="sm" label="Card progress" />
@@ -361,7 +361,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
               <span
                 className={cn(
                   'rounded-full px-3 py-1 text-sm font-semibold text-white shadow',
-                  dragX > 0 ? 'bg-emerald-600' : 'ml-auto bg-amber-500',
+                  dragX > 0 ? 'bg-success-600' : 'ml-auto bg-warning-500',
                 )}
                 style={{ opacity: Math.min(1, Math.abs(dragX) / 90) }}
               >
@@ -403,12 +403,12 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
                 className={cn(
                   'flip-face col-start-1 row-start-1 flex flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-10 dark:border-slate-800 dark:bg-slate-900',
                   face.side === 'back' && 'flip-back',
-                  dragX > 40 && 'border-emerald-400 dark:border-emerald-600',
-                  dragX < -40 && 'border-amber-400 dark:border-amber-600',
+                  dragX > 40 && 'border-success-400 dark:border-success-600',
+                  dragX < -40 && 'border-warning-400 dark:border-warning-600',
                 )}
               >
                 <div className="flex items-start justify-between">
-                  <span className="text-xs font-semibold tracking-wide text-slate-400 uppercase">{face.label}</span>
+                  <span className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase">{face.label}</span>
                   <StarButton
                     starred={starred}
                     label={current.term}
@@ -430,7 +430,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
                     <p className="mt-4 max-w-xl text-sm text-slate-500 italic dark:text-slate-400">{current.example}</p>
                   )}
                 </div>
-                <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                   <span className="truncate">{isReview ? current.setTitle : ''}</span>
                   {face.side === 'back' && current.sourcePage ? (
                     <span>Page {current.sourcePage}</span>
@@ -455,7 +455,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
           variant="learning"
           size="lg"
           onClick={() => mark(false)}
-          className={cn(marked === 'learning' && 'ring-2 ring-amber-400')}
+          className={cn(marked === 'learning' && 'ring-2 ring-warning-400')}
           icon={<X className="size-5" />}
         >
           Still learning
@@ -464,7 +464,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
           variant="known"
           size="lg"
           onClick={() => mark(true)}
-          className={cn(marked === 'known' && 'ring-2 ring-emerald-400')}
+          className={cn(marked === 'known' && 'ring-2 ring-success-400')}
           icon={<Check className="size-5" />}
         >
           Know it
@@ -525,7 +525,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
             onChange={(v) => restart(v)}
             label={
               <span className="inline-flex items-center gap-1.5">
-                <Star className="size-4 text-amber-500" aria-hidden /> Starred cards only
+                <Star className="size-4 text-warning-500" aria-hidden /> Starred cards only
               </span>
             }
             description="Restarts the round with just the cards you starred."

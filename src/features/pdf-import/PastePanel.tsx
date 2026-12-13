@@ -76,7 +76,7 @@ export function PastePanel({
           onChange={(e) => onChange({ text: e.target.value })}
           placeholder={PLACEHOLDER}
           spellCheck={false}
-          className="min-h-52 resize-y pr-12 font-mono leading-relaxed sm:min-h-64"
+          className="min-h-52 resize-y pr-12 font-mono leading-relaxed slashed-zero sm:min-h-64"
           data-testid="paste-input"
         />
         {hasText && (
@@ -136,7 +136,7 @@ export function PastePanel({
                 <li key={e.id} className="flex min-w-0 gap-2">
                   <span className="max-w-[40%] shrink-0 truncate font-medium text-slate-900 dark:text-white">{e.term}</span>
                   <span className="truncate text-slate-600 dark:text-slate-400">
-                    {e.definition || <em className="text-rose-600 dark:text-rose-400">no definition</em>}
+                    {e.definition || <em className="text-danger-600 dark:text-danger-400">no definition</em>}
                   </span>
                 </li>
               ))}

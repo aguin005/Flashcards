@@ -278,8 +278,8 @@ export default function SettingsPage() {
             </ul>
           )}
 
-          <div className="mt-6 rounded-xl border border-rose-200 p-4 dark:border-rose-900">
-            <h3 className="text-sm font-semibold text-rose-700 dark:text-rose-300">Delete all local data</h3>
+          <div className="mt-6 rounded-xl border border-danger-200 p-4 dark:border-danger-900">
+            <h3 className="text-sm font-semibold text-danger-700 dark:text-danger-300">Delete all local data</h3>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               Removes every set, progress record, stored PDF, and preference from this browser.
             </p>
@@ -289,7 +289,7 @@ export default function SettingsPage() {
           </div>
         </Section>
 
-        <Section title="Privacy" icon={<ShieldCheck className="size-5 text-emerald-600" aria-hidden />}>
+        <Section title="Privacy" icon={<ShieldCheck className="size-5 text-success-600" aria-hidden />}>
           <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
             <p>
               Recall runs entirely in your browser. PDFs are read with PDF.js on your device and are never uploaded. There is

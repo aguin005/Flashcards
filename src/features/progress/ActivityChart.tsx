@@ -101,10 +101,22 @@ export function ActivityChart({ data, goal }: { data: DayActivity[]; goal?: numb
               onPointerLeave={() => setActive((a) => (a === i ? null : a))}
               onFocus={() => setActive(i)}
               onBlur={() => setActive((a) => (a === i ? null : a))}
-              className="outline-none"
+              className="group outline-none"
             >
               {/* Hit target: the whole band, taller than the mark. */}
               <rect x={LEFT + band * i} y={TOP} width={band} height={PLOT_HEIGHT} fill="transparent" />
+              {/* Keyboard focus ring around the day, since an SVG group draws no outline of its own. */}
+              <rect
+                x={LEFT + band * i + 1}
+                y={TOP - 2}
+                width={Math.max(0, band - 2)}
+                height={PLOT_HEIGHT + 4}
+                rx={6}
+                fill="none"
+                strokeWidth={2}
+                className="pointer-events-none stroke-brand-600 opacity-0 group-focus-visible:opacity-100 dark:stroke-brand-400"
+                data-testid="chart-focus-ring"
+              />
               {h > 0 && (
                 <path
                   d={barPath(cx - barW / 2, TOP + PLOT_HEIGHT - h, barW, h)}

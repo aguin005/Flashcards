@@ -19,15 +19,22 @@ import {
   lastStudiedBySet,
   masteryCounts,
   overallAccuracy,
+  overdueCount,
   recentlyStudiedSets,
   upcomingReviews,
 } from '../lib/stats';
 import { usePrefs } from '../lib/storage';
-import { formatRelative, pluralize } from '../lib/utils';
+import { formatRelative } from '../lib/utils';
 import { buttonClass } from '../components/ui/Button';
 import { Panel, ProgressBar } from '../components/ui/primitives';
 import { SetCard } from '../components/study-ui';
 import { StreakCard } from '../features/streak/StreakCard';
+
+/** "3 are overdue." with the right grammar when it is one card or all of them. */
+function overdueLine(due: number, overdue: number): string {
+  if (overdue >= due) return due === 1 ? 'It is overdue.' : 'All of them are overdue.';
+  return `${overdue} ${overdue === 1 ? 'is' : 'are'} overdue.`;
+}
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -39,7 +46,7 @@ function greeting(): string {
 function Welcome() {
   return (
     <div>
-      <div className="rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-6 text-white shadow-sm sm:p-10">
+      <div className="rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-6 text-white shadow-tinted shadow-brand-700/35 sm:p-10">
         <p className="text-sm font-medium text-brand-100">Welcome to Recall</p>
         <h1 className="mt-2 max-w-xl text-3xl font-semibold tracking-tight sm:text-4xl">Turn your PDFs into flashcards you will remember.</h1>
         <p className="mt-3 max-w-xl text-brand-100">
@@ -81,7 +88,7 @@ function Welcome() {
         ))}
       </div>
       <p className="mt-6 flex items-start gap-2 text-sm text-slate-500 dark:text-slate-400">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success-600" aria-hidden />
         Everything stays on this device. Browsers can clear site data, so export a backup from Settings now and then.
       </p>
     </div>
@@ -93,6 +100,7 @@ export function DashboardPage() {
   const { dailyGoal } = usePrefs();
 
   const due = useMemo(() => dueCards(sets, progress), [sets, progress]);
+  const overdue = useMemo(() => overdueCount(due, progress), [due, progress]);
   const upcoming = useMemo(() => upcomingReviews(sets, progress), [sets, progress]);
   const today = useMemo(() => answersOnDay(sessions), [sessions]);
   const recent = useMemo(() => recentlyStudiedSets(sets, progress, 3), [sets, progress]);
@@ -139,15 +147,21 @@ export function DashboardPage() {
               </h2>
               {due.length > 0 ? (
                 <>
-                  <p className="mt-3 text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">{due.length}</p>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
-                    {pluralize(due.length, 'card is', 'cards are')} ready for review across {pluralize(dueBySet.size, 'set')}
+                  <p className="mt-3 flex flex-wrap items-baseline gap-x-2 text-slate-900 dark:text-white">
+                    <span className="text-4xl font-semibold tracking-tight tabular-nums">{due.length}</span>
+                    <span className="text-base font-semibold">{due.length === 1 ? 'card' : 'cards'} due now</span>
+                  </p>
+                  <p className="text-sm text-slate-600 dark:text-slate-400" data-testid="due-detail">
+                    {overdue > 0 && (
+                      <span className="font-semibold text-danger-700 dark:text-danger-300">{overdueLine(due.length, overdue)} </span>
+                    )}
+                    {due.length === 1 ? 'Review it today so it stays fresh.' : 'Review them today so they stay fresh.'}
                   </p>
                 </>
               ) : (
                 <>
                   <p className="mt-3 flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-white">
-                    <CalendarCheck className="size-5 text-emerald-600" aria-hidden /> All caught up
+                    <CalendarCheck className="size-5 text-success-600" aria-hidden /> All caught up
                   </p>
                   <p className="text-sm text-slate-500 dark:text-slate-400">
                     {upcoming.nextAt ? `Next review ${formatRelative(upcoming.nextAt)}` : 'Study a set to schedule reviews.'}
@@ -158,7 +172,7 @@ export function DashboardPage() {
             </div>
             {due.length > 0 && (
               <Link to="/study/flashcards?review=1" className={buttonClass('primary')} data-testid="start-review">
-                Start review <ArrowRight className="size-4" />
+                Review {due.length > 1 ? `${due.length} now` : 'now'} <ArrowRight className="size-4" />
               </Link>
             )}
           </div>

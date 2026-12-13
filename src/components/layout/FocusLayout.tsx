@@ -47,7 +47,7 @@ export function FocusLayout({ title, backTo, children }: { title: string; backTo
           cn(
             'glass-item relative z-[1] flex items-center justify-center rounded-full font-medium',
             // Phones stack the icon over the label, like the tab bar, so all four fit equally.
-            size === 'lg' ? 'h-9 gap-1.5 px-3 text-xs' : 'h-12 flex-col gap-0.5 px-1 text-[11px] leading-4',
+            size === 'lg' ? 'h-9 gap-1.5 px-3 text-xs' : 'h-12 flex-col gap-0.5 px-1 text-xs leading-4',
             isActive ? 'text-(--glass-active)' : 'text-(--glass-muted) hover:text-(--glass-fg)',
           )
         }

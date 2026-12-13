@@ -179,7 +179,7 @@ export default function Written({ cards, setIds, isReview, backTo }: StudyModePr
     <div>
       <QuestionHeader index={index} total={questions.length} correct={correctSoFar} answered={index} label={roundLabel} />
       <Panel className="p-6 sm:p-8" data-testid="written-question">
-        <p className="text-xs font-semibold tracking-wide text-slate-400 uppercase">{askingTerm ? 'Definition' : 'Term'}</p>
+        <p className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase">{askingTerm ? 'Definition' : 'Term'}</p>
         <p className={cn('mt-2 font-medium break-words text-slate-900 dark:text-white', prompt(current).length > 160 ? 'text-lg' : 'text-xl sm:text-2xl')}>
           {prompt(current)}
         </p>
@@ -216,15 +216,16 @@ export default function Written({ cards, setIds, isReview, backTo }: StudyModePr
             data-testid="written-input"
             className={cn(
               'w-full resize-none rounded-xl border-2 bg-white px-4 py-3 text-base text-slate-900 focus:outline-none dark:bg-slate-950 dark:text-white',
-              !attempt && 'border-slate-200 focus:border-brand-500 dark:border-slate-700',
-              attempt?.correct === true && 'border-emerald-500',
-              attempt?.correct === false && 'border-rose-500',
-              attempt && attempt.correct === null && 'border-amber-400',
+              !attempt && 'border-slate-200 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/25 dark:border-slate-700',
+              attempt?.correct === true && 'border-success-500',
+              attempt?.correct === false && 'border-danger-500',
+              attempt && attempt.correct === null && 'border-warning-400',
             )}
           />
           {!attempt && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <Button variant="ghost" onClick={() => submit(true)} icon={<CircleHelp className="size-4" />}>
+              {/* Pulled out by its padding, so the icon lines up with the answer box and the hover fill reaches past it. */}
+              <Button variant="ghost" onClick={() => submit(true)} icon={<CircleHelp className="size-4" />} className="-ml-4">
                 I don’t know
               </Button>
               <Button type="submit" disabled={!input.trim()} data-testid="written-submit">
@@ -241,9 +242,9 @@ export default function Written({ cards, setIds, isReview, backTo }: StudyModePr
             data-verdict={attempt.verdict}
             className={cn(
               'mt-5 animate-fade-in rounded-xl p-4 text-sm',
-              attempt.correct === true && 'bg-emerald-50 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-100',
-              attempt.correct === false && 'bg-rose-50 text-rose-900 dark:bg-rose-500/10 dark:text-rose-100',
-              attempt.correct === null && 'bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-100',
+              attempt.correct === true && 'bg-success-50 text-success-900 dark:bg-success-500/10 dark:text-success-100',
+              attempt.correct === false && 'bg-danger-50 text-danger-900 dark:bg-danger-500/10 dark:text-danger-100',
+              attempt.correct === null && 'bg-warning-50 text-warning-900 dark:bg-warning-500/10 dark:text-warning-100',
             )}
           >
             <p className="flex items-center gap-2 font-semibold">

@@ -252,8 +252,8 @@ export default function Matching({ cards, setIds, isReview, backTo }: StudyModeP
           tile.side === 'term' ? 'font-medium' : 'text-slate-700 dark:text-slate-200',
           !isSelected && !isMatched && 'border-slate-200 bg-white hover:border-brand-300 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-brand-600',
           isSelected && !isWrong && 'border-brand-500 bg-brand-50 dark:bg-brand-500/15',
-          isWrong && 'animate-shake border-rose-500 bg-rose-50 dark:bg-rose-500/10',
-          isMatched && 'scale-95 border-emerald-500 bg-emerald-50 opacity-0 dark:bg-emerald-500/10',
+          isWrong && 'animate-shake border-danger-500 bg-danger-50 dark:bg-danger-500/10',
+          isMatched && 'scale-95 border-success-500 bg-success-50 opacity-0 dark:bg-success-500/10',
         )}
       >
         {tile.text}
@@ -269,7 +269,7 @@ export default function Matching({ cards, setIds, isReview, backTo }: StudyModeP
           {matched.size} of {round.length} matched
         </span>
         <span className="flex items-center gap-4 tabular-nums">
-          <span className="text-rose-600 dark:text-rose-400">{pluralize(mistakes, 'mistake')}</span>
+          <span className="text-danger-600 dark:text-danger-400">{pluralize(mistakes, 'mistake')}</span>
           <span className="inline-flex items-center gap-1 font-medium text-slate-900 dark:text-white" aria-label="Elapsed time">
             <Timer className="size-4" aria-hidden /> {formatTimer(elapsed)}
           </span>

@@ -121,7 +121,7 @@ export default function ReviewDuePage() {
                     className="flex items-center justify-between gap-3 p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50"
                   >
                     <span className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">{title}</span>
-                    <span className="shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700 tabular-nums dark:bg-rose-500/15 dark:text-rose-300">
+                    <span className="shrink-0 rounded-full bg-danger-50 px-2 py-0.5 text-xs font-semibold text-danger-700 tabular-nums dark:bg-danger-500/15 dark:text-danger-300">
                       {count}
                     </span>
                   </Link>
@@ -138,7 +138,7 @@ export default function ReviewDuePage() {
                     <div className="min-w-0">
                       <p className="font-medium break-words text-slate-900 dark:text-white">{c.term}</p>
                       <p className="mt-0.5 line-clamp-1 text-sm text-slate-500 dark:text-slate-400">{c.definition}</p>
-                      <p className="mt-1 text-xs text-slate-400">
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {c.setTitle} · due {formatRelative(progress[c.id]?.nextReviewAt ?? now, now)}
                       </p>
                     </div>

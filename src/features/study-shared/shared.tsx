@@ -178,16 +178,16 @@ export function ResultsPanel({
           <Panel className="divide-y divide-slate-100 dark:divide-slate-800">
             {missed.map((m) => (
               <div key={m.id} className="p-4" data-testid="missed-item">
-                <p className="text-xs font-semibold tracking-wide text-slate-400 uppercase">{m.promptLabel}</p>
+                <p className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase">{m.promptLabel}</p>
                 <p className="mt-1 font-medium text-slate-900 dark:text-white">{m.prompt}</p>
-                <p className="mt-2 flex items-start gap-2 text-sm text-rose-700 dark:text-rose-300">
+                <p className="mt-2 flex items-start gap-2 text-sm text-danger-700 dark:text-danger-300">
                   <CircleX className="mt-0.5 size-4 shrink-0" aria-hidden />
                   <span>
                     <span className="sr-only">Your answer: </span>
                     {m.given || <em>No answer</em>}
                   </span>
                 </p>
-                <p className="mt-1 flex items-start gap-2 text-sm text-emerald-700 dark:text-emerald-300">
+                <p className="mt-1 flex items-start gap-2 text-sm text-success-700 dark:text-success-300">
                   <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
                   <span>
                     <span className="sr-only">Correct answer: </span>

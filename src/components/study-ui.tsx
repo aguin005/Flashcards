@@ -54,8 +54,8 @@ export function StarButton({
       className={cn(
         'inline-flex size-11 items-center justify-center rounded-lg transition-colors sm:size-9',
         starred
-          ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-500/10'
-          : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200',
+          ? 'text-warning-500 hover:bg-warning-50 dark:hover:bg-warning-500/10'
+          : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200',
         className,
       )}
     >
@@ -144,7 +144,7 @@ export function SetCard({
             <span className="font-medium text-slate-700 dark:text-slate-300">{pluralize(set.cards.length, 'card')}</span>
             <span>{counts.mastered} mastered</span>
             {due > 0 && (
-              <span className="inline-flex items-center gap-1 font-medium text-rose-600 dark:text-rose-400">
+              <span className="inline-flex items-center gap-1 font-medium text-danger-600 dark:text-danger-400">
                 <CalendarClock className="size-3.5" aria-hidden /> {due} due
               </span>
             )}
