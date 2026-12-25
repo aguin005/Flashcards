@@ -25,7 +25,9 @@ export default defineConfig({
     { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /(mobile|glass)\.spec\.ts/ },
   ],
   webServer: {
-    command: `npm run build:pages && npx vite preview --port ${PORT} --strictPort --base ${BASE}`,
+    // The same build as `npm run build:pages`, minus the type-check that `npm run typecheck` does.
+    command: `node scripts/copy-assets.mjs && npx vite build && npx vite preview --port ${PORT} --strictPort`,
+    env: { BASE_PATH: BASE },
     url: `http://localhost:${PORT}${BASE}`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
