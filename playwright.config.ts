@@ -15,7 +15,9 @@ export default defineConfig({
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL: `http://localhost:${PORT}${BASE}`,
-    trace: 'retain-on-failure',
+    // Recording slows every test down, so CI records only when it retries a failed one.
+    // To record a local run, add `--trace on`.
+    trace: 'on-first-retry',
     acceptDownloads: true,
   },
   projects: [
