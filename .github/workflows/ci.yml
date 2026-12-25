@@ -1,10 +1,15 @@
 name: CI
 
+# Branches are tested once they have a pull request, so each commit runs once.
+# Use "Run workflow" to test a branch before that.
 on:
   pull_request:
-  push:
-    branches-ignore: [main]
   workflow_dispatch:
+
+# A newer commit makes the run for the older one pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
