@@ -91,20 +91,40 @@ export default function ImportReviewPage() {
     };
   }, [importId]);
 
+  // The edit still waiting out the autosave delay, so leaving the page can write it at once.
+  const pending = useRef<PdfImport | null>(null);
+  const flush = useCallback(() => {
+    const draft = pending.current;
+    if (!draft) return;
+    pending.current = null;
+    saveImport(draft)
+      .then(() => setDraftStatus('saved'))
+      .catch((err) => {
+        setDraftStatus('error');
+        toast({ kind: 'error', title: 'Draft not saved', description: errorMessage(err) });
+      });
+  }, [toast]);
+
   // Autosave edits to the draft so a refresh never loses review work.
   useEffect(() => {
     if (!record || !dirty.current) return;
     setDraftStatus('saving');
-    const t = setTimeout(() => {
-      saveImport({ ...record, entries })
-        .then(() => setDraftStatus('saved'))
-        .catch((err) => {
-          setDraftStatus('error');
-          toast({ kind: 'error', title: 'Draft not saved', description: errorMessage(err) });
-        });
-    }, 500);
+    pending.current = { ...record, entries };
+    const t = setTimeout(flush, 500);
     return () => clearTimeout(t);
-  }, [entries, record, toast]);
+  }, [entries, record, flush]);
+
+  // importId is a dependency so that moving straight to another draft writes this one first.
+  useEffect(() => {
+    const onVisibility = () => document.visibilityState === 'hidden' && flush();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, [flush, importId]);
 
   const update = useCallback((id: string, patch: Partial<ExtractedEntry>) => {
     dirty.current = true;
@@ -273,6 +293,8 @@ export default function ImportReviewPage() {
         });
         setId = target.id;
       }
+      // Or leaving for the new set would write the draft again without savedSetId.
+      pending.current = null;
       await saveImport({ ...record, entries, savedSetId: setId });
       toast({ kind: 'success', title: `Saved ${pluralize(cards.length, 'card')}` });
       navigate(`/sets/${setId}`);
