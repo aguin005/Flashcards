@@ -20,7 +20,8 @@ export default defineConfig({
     acceptDownloads: true,
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /(mobile|glass)\.spec\.ts/ },
+    // Desktop runs with reduced motion, phones with every animation, so both ways get used.
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], contextOptions: { reducedMotion: 'reduce' } }, testIgnore: /(mobile|glass)\.spec\.ts/ },
     { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /(mobile|glass)\.spec\.ts/ },
   ],
   webServer: {

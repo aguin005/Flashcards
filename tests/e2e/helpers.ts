@@ -1,4 +1,5 @@
 import { expect, test as base, type Page } from '@playwright/test';
+import type { CardProgress, StudySession, StudySet } from '../../src/types';
 
 export { expect };
 
@@ -35,16 +36,6 @@ export async function importPdf(page: Page, file = 'vocab-notes.pdf') {
   await expect(page.getByTestId('entry-row').first()).toBeVisible();
 }
 
-/** Import the study-guide fixture and save it as a set. Returns the set id. */
-export async function createSetFromPdf(page: Page, title = 'Cell Biology'): Promise<string> {
-  await importPdf(page);
-  await page.locator('#set-title').fill(title);
-  await page.getByTestId('save-set').click();
-  await expect(page).toHaveURL(/#\/sets\/s_/);
-  await expect(page.getByTestId('card-row')).toHaveCount(11);
-  return page.url().split('/sets/')[1];
-}
-
 export const SPANISH: [string, string][] = [
   ['perro', 'dog'],
   ['gato', 'cat'],
@@ -52,26 +43,55 @@ export const SPANISH: [string, string][] = [
   ['caballo', 'horse'],
 ];
 
-/** Create a set by hand through the editor. Returns the set id. */
-export async function createManualSet(page: Page, title: string, pairs: [string, string][]): Promise<string> {
-  await page.goto('#/sets/new');
-  await page.locator('#title').fill(title);
-  const terms = page.locator('textarea[id^="term-"]');
-  for (let i = 3; i < pairs.length; i++) {
-    await page.getByRole('button', { name: 'Add card' }).click();
-    // "Add card" moves focus to the new row on the next frame; wait for it so the fills below
-    // are not redirected into that row mid-typing.
-    await expect(terms.nth(i)).toBeFocused();
-  }
-  const defs = page.locator('textarea[id^="def-"]');
-  for (const [i, [term, def]] of pairs.entries()) {
-    await terms.nth(i).fill(term);
-    await defs.nth(i).fill(def);
-  }
-  await page.getByTestId('save-editor').click();
-  await expect(page).toHaveURL(/#\/sets\/s_/);
-  await expect(page.getByTestId('card-row')).toHaveCount(pairs.length);
-  return page.url().split('/sets/')[1];
+/**
+ * Writes a library straight into the browser's database, so a test starts from the state it needs
+ * without clicking through the editor or the backup import; those have their own tests. This is
+ * version 1 of the database in src/lib/db.ts, which the app has to keep opening.
+ */
+export async function seed(page: Page, rows: { sets: StudySet[]; progress?: CardProgress[]; sessions?: StudySession[] }) {
+  await page.route('**/seed', (route) => route.fulfill({ contentType: 'text/html', body: '' }));
+  await page.goto('seed');
+  await page.evaluate(
+    (rows) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('recall-study', 1);
+        open.onerror = () => reject(open.error);
+        open.onupgradeneeded = () => {
+          const db = open.result;
+          for (const store of ['sets', 'sessions', 'imports', 'files']) db.createObjectStore(store, { keyPath: 'id' });
+          db.createObjectStore('progress', { keyPath: 'cardId' }).createIndex('bySet', 'setId');
+          open.transaction!.objectStore('sessions').createIndex('byStart', 'startedAt');
+        };
+        open.onsuccess = () => {
+          const tx = open.result.transaction(Object.keys(rows), 'readwrite');
+          for (const [store, values] of Object.entries(rows)) for (const value of values) tx.objectStore(store).put(value);
+          tx.onerror = () => reject(tx.error);
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+    rows,
+  );
+}
+
+/** Seeds one set with these cards. Returns the set id. */
+export async function seedSet(page: Page, title: string, pairs: [string, string][]): Promise<string> {
+  const createdAt = Date.now();
+  const cards = pairs.map(([term, definition], i) => ({ id: `c_seed${i}`, term, definition, createdAt }));
+  await seed(page, { sets: [{ id: 's_seed', title, description: '', createdAt, updatedAt: createdAt, cards }] });
+  return 's_seed';
+}
+
+/**
+ * Answers every card of a flashcards round: '2' is "Know it", '1' is "Still learning". The first
+ * answer uses the button, because a card is visible slightly before the app listens for keys.
+ */
+export async function answerRound(page: Page, answers: string) {
+  await page.getByRole('button', { name: answers[0] === '2' ? 'Know it' : 'Still learning' }).click();
+  for (const key of answers.slice(1)) await page.keyboard.press(key);
+  await expect(page.getByTestId('flashcards-summary')).toBeVisible();
 }
 
 /** Collect uncaught errors and failed same-origin requests during a test. */

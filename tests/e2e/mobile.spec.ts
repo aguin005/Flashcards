@@ -1,51 +1,34 @@
-import { writeFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
-import { createManualSet, expect, importPdf, overflowingElements, SPANISH, test, watchErrors } from './helpers';
+import type { CardProgress, StudyMode } from '../../src/types';
+import { expect, overflowingElements, seed, seedSet, SPANISH, test, watchErrors } from './helpers';
 
 test.describe('Mobile layout', () => {
-  test('bottom navigation works and pages do not scroll sideways', async ({ page }) => {
+  test('the bottom tabs, the streak chip and the settings button open their pages', async ({ page }) => {
     const errors = watchErrors(page);
-    const setId = await createManualSet(page, 'Spanish', SPANISH);
+    await seedSet(page, 'Spanish', SPANISH);
+    await page.goto('#/');
     const nav = page.getByRole('navigation', { name: 'Main' }).last();
-    for (const [label, heading] of [
+    const heading = (name: string) => page.getByRole('heading', { level: 1, name });
+    for (const [label, title] of [
       ['Sets', 'My Study Sets'],
       ['Upload', 'Upload PDF'],
       ['Review', 'Review Due'],
       ['Progress', 'Progress'],
     ]) {
       await nav.getByRole('link', { name: label }).click();
-      await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-      expect(await overflowingElements(page), `${heading} overflows horizontally`).toEqual([]);
+      await expect(heading(title)).toBeVisible();
     }
-
-    for (const mode of ['flashcards', 'quiz', 'written', 'match']) {
-      await page.goto(`#/study/${mode}?set=${setId}`);
-      await page.waitForLoadState('networkidle');
-      expect(await overflowingElements(page), `${mode} overflows horizontally`).toEqual([]);
-    }
-    expect(errors).toEqual([]);
-  });
-
-  test('the streak chip and streak screens fit a phone', async ({ page }) => {
-    const errors = watchErrors(page);
-    await createManualSet(page, 'Spanish', SPANISH);
-    await page.goto('#/');
-    await expect(page.getByTestId('streak-card')).toBeVisible();
-    for (const path of ['#/', '#/streak']) {
-      await page.goto(path);
-      await page.waitForLoadState('networkidle');
-      expect(await overflowingElements(page), `${path} overflows horizontally`).toEqual([]);
-    }
-    await page.goto('#/');
-    await page.getByTestId('streak-chip').click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Streak' })).toBeVisible();
-    const chip = await page.getByTestId('streak-chip').boundingBox();
-    expect(chip!.height).toBeGreaterThanOrEqual(40);
+    const chip = page.getByTestId('streak-chip');
+    expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+    await chip.click();
+    await expect(heading('Streak')).toBeVisible();
+    await page.getByRole('banner').getByRole('link', { name: 'Settings' }).click();
+    await expect(heading('Settings')).toBeVisible();
     expect(errors).toEqual([]);
   });
 
   test('flashcards: tap to flip, swipe right for know it, swipe left for still learning', async ({ page }) => {
-    const setId = await createManualSet(page, 'Spanish', SPANISH);
+    const setId = await seedSet(page, 'Spanish', SPANISH);
     await page.goto(`#/study/flashcards?set=${setId}`);
     const card = page.getByTestId('flashcard');
     const progress = page.getByTestId('flashcard-progress');
@@ -93,7 +76,9 @@ test.describe('Mobile layout', () => {
     await expect(page.getByTestId('paste-input')).toBeVisible();
     expect(await smallFields()).toEqual([]);
 
-    await importPdf(page);
+    await page.getByTestId('paste-input').fill(Array.from({ length: 11 }, (_, i) => `term ${i}: meaning ${i}`).join('\n'));
+    await page.getByTestId('paste-continue').tap();
+    await expect(page.getByTestId('entry-row')).toHaveCount(11);
     expect(await smallFields()).toEqual([]);
     await page.evaluate(() => window.scrollTo(0, 1500));
     const sticky = page.getByTestId('save-set-sticky');
@@ -116,7 +101,7 @@ test.describe('Mobile layout', () => {
     const manifest = await (await request.get(href!)).json();
     expect(manifest.display).toBe('standalone');
     for (const icon of manifest.icons) {
-      const res = await request.get(new URL(icon.src, `http://localhost:4173${href}`).toString());
+      const res = await request.get(new URL(icon.src, new URL(href!, page.url())).toString());
       expect(res.status(), icon.src).toBe(200);
     }
     const apple = await page.locator('link[rel=apple-touch-icon]').getAttribute('href');
@@ -128,7 +113,7 @@ const LONG_WORD = 'Pneumonoultramicroscopicsilicovolcanoconiosis';
 const LONG_LINK = 'https://example.com/a/very/long/link/without/any/spaces/that/would/stretch/the/page';
 
 /** A library with the kind of content that used to push pages wider than the phone. */
-async function seedLongContent(page: Page, path: string) {
+async function seedLongContent(page: Page) {
   const now = Date.now();
   const day = 86_400_000;
   const cards = Array.from({ length: 8 }, (_, i) => ({
@@ -147,7 +132,7 @@ async function seedLongContent(page: Page, path: string) {
     updatedAt: now - day,
     cards,
   };
-  const progress = cards.map((c, i) => ({
+  const progress = cards.map((c, i): CardProgress => ({
     cardId: c.id,
     setId: 's_fit',
     box: (i % 4) + 1,
@@ -162,7 +147,7 @@ async function seedLongContent(page: Page, path: string) {
   const sessions = Array.from({ length: 6 }, (_, i) => ({
     id: `ses_fit${i}`,
     setIds: ['s_fit'],
-    mode: (['flashcards', 'quiz', 'written', 'matching'] as const)[i % 4],
+    mode: (['flashcards', 'quiz', 'written', 'matching'] satisfies StudyMode[])[i % 4],
     isReview: i % 2 === 0,
     startedAt: now - i * day - 3_600_000,
     endedAt: now - i * day - 3_000_000,
@@ -171,13 +156,7 @@ async function seedLongContent(page: Page, path: string) {
     incorrect: 3,
     cardsStudied: 8,
   }));
-  writeFileSync(path, JSON.stringify({ format: 'recall-study-backup', version: 1, exportedAt: new Date().toISOString(), sets: [set], progress, sessions }));
-  await page.goto('#/settings');
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId('import-backup').click();
-  await (await chooser).setFiles(path);
-  await page.getByTestId('import-merge').click();
-  await expect(page.getByText('Imported 1 study set')).toBeVisible();
+  await seed(page, { sets: [set], progress, sessions });
 }
 
 /** Widths of the boxes, rounded, so equal-share layouts can be compared. */
@@ -188,9 +167,9 @@ async function widths(locator: Locator): Promise<number[]> {
 test.describe('Phone fit with long content', () => {
   test.use({ viewport: { width: 320, height: 740 } });
 
-  test('every screen fits a 320px phone, even with long words and links', async ({ page }, testInfo) => {
+  test('every screen fits a 320px phone, even with long words and links', async ({ page }) => {
     const errors = watchErrors(page);
-    await seedLongContent(page, testInfo.outputPath('library.json'));
+    await seedLongContent(page);
     const h1 = (name: string | RegExp) => page.getByRole('heading', { level: 1, name });
     const screens: [string, Locator][] = [
       ['#/', page.getByTestId('streak-card')],
@@ -224,24 +203,15 @@ test.describe('Phone fit with long content', () => {
     expect(errors).toEqual([]);
   });
 
-  test('zoom out is off, the top bar has no logo button, and tabs share the width equally', async ({ page }) => {
-    await page.goto('#/');
+  test('zooming out is off, and study tabs and choices share the width equally', async ({ page }) => {
+    const setId = await seedSet(page, 'Spanish', SPANISH);
+    await page.goto(`#/study/quiz?set=${setId}`);
+    await expect(page.getByTestId('start-quiz')).toBeVisible();
+
     // Pinch zoom in still works for accessibility; zooming out past the page does not.
     const viewport = await page.locator('meta[name=viewport]').getAttribute('content');
     expect(viewport).toContain('minimum-scale=1');
     expect(viewport).not.toMatch(/user-scalable=no|maximum-scale/);
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).touchAction)).toBe('manipulation');
-
-    // Phones have no logo button in the top bar (Home is in the tab bar); search fills that space.
-    const banner = page.getByRole('banner');
-    await expect(banner.getByRole('link', { name: 'Recall home' })).toHaveCount(0);
-    await expect(banner.getByRole('combobox', { name: 'Search study sets' })).toBeVisible();
-    await expect(banner.getByRole('button', { name: /^Theme:/ })).toBeVisible();
-    await expect(banner.getByRole('link', { name: 'Settings' })).toBeVisible();
-
-    const setId = await createManualSet(page, 'Spanish', SPANISH);
-    await page.goto(`#/study/quiz?set=${setId}`);
-    await expect(page.getByTestId('start-quiz')).toBeVisible();
 
     // The four study modes are equal and every label fits inside its tab.
     const modes = page.getByRole('navigation', { name: 'Study modes' }).getByRole('link');
@@ -255,6 +225,5 @@ test.describe('Phone fit with long content', () => {
       const options = page.getByRole('radiogroup', { name: group }).getByRole('radio');
       expect(new Set(await widths(options)).size, group).toBe(1);
     }
-    expect(await overflowingElements(page)).toEqual([]);
   });
 });

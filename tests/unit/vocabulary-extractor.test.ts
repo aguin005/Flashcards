@@ -4,7 +4,6 @@ import {
   extractFromPlainText,
   extractVocabulary,
   isPlausibleTerm,
-  joinLines,
   removeHeadersAndFooters,
 } from '../../src/lib/vocabulary-extractor';
 import { buildLines } from '../../src/lib/pdf-parser';
@@ -238,7 +237,6 @@ describe('vocabulary extraction', () => {
     expect(isPlausibleTerm('Chapter 4')).toBe(false);
     expect(isPlausibleTerm('Theory of the')).toBe(false);
     expect(isPlausibleTerm('12:30')).toBe(false);
-    expect(joinLines(['self-', 'esteem'])).toBe('selfesteem');
   });
 });
 

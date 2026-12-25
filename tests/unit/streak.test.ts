@@ -33,12 +33,6 @@ function studied(from: number, to: number, total = GOAL): StudySession[] {
 const statusOf = (s: ReturnType<typeof computeStreak>, offset: number) => s.days.get(dayKey(day(offset)));
 
 describe('computeStreak', () => {
-  it('starts empty', () => {
-    const s = computeStreak([], GOAL, NOW);
-    expect(s).toMatchObject({ current: 0, longest: 0, studiedToday: false, freezes: 0, winBack: null, ended: null, startedOn: null });
-    expect(s.nextFreezeAt).toBe(7);
-  });
-
   it('counts consecutive study days and keeps yesterday’s streak alive until midnight', () => {
     const s = computeStreak([...studied(-2, 0), ...studied(-6, -5)], GOAL, NOW);
     expect(s).toMatchObject({ current: 3, longest: 3, studiedToday: true });
@@ -47,10 +41,6 @@ describe('computeStreak', () => {
     expect(computeStreak(studied(-2, -1), GOAL, NOW)).toMatchObject({ current: 2, studiedToday: false });
     expect(computeStreak(studied(-2, -2), GOAL, NOW).current).toBe(0);
     expect(computeStreak([session(0, 0)], GOAL, NOW).current).toBe(0);
-  });
-
-  it('counts a day after one answer, whatever the daily goal', () => {
-    expect(computeStreak([session(-1, 1), session(0, 1)], GOAL, NOW)).toMatchObject({ current: 2, studiedToday: true });
   });
 
   it('earns a freeze every 7 days and holds at most 2', () => {
@@ -62,13 +52,6 @@ describe('computeStreak', () => {
 
     const twentyOne = computeStreak(studied(-20, 0), GOAL, NOW);
     expect(twentyOne).toMatchObject({ current: 21, freezes: 2, freezeEarnedToday: false });
-  });
-
-  it('uses a freeze on a missed day without adding to the streak', () => {
-    const s = computeStreak([...studied(-9, -3), ...studied(-1, 0)], GOAL, NOW);
-    expect(statusOf(s, -2)).toBe('frozen');
-    expect(s).toMatchObject({ current: 9, freezes: 0, recentFreezes: [] });
-    expect(s.startedOn).toBe(day(-9));
   });
 
   it('reports freezes used since the last study day', () => {

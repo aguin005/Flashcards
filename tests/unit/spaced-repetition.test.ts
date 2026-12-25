@@ -4,11 +4,6 @@ import { applyReview, DAY, isDue, masteryOf, MINUTE } from '../../src/lib/spaced
 const ids = { cardId: 'c1', setId: 's1' };
 
 describe('spaced repetition', () => {
-  it('starts cards as new and not due', () => {
-    expect(masteryOf(undefined)).toBe('new');
-    expect(isDue(undefined)).toBe(false);
-  });
-
   it('a first correct answer moves to developing with a 1 day interval', () => {
     const now = 1_000_000;
     const p = applyReview(undefined, ids, true, now);

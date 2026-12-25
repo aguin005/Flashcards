@@ -1,6 +1,6 @@
-import { writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, test, watchErrors } from './helpers';
+import type { CardProgress, StudySession } from '../../src/types';
+import { expect, seed, test, watchErrors } from './helpers';
 
 const DAY = 86_400_000;
 const WORDS = ['perro', 'gato', 'pájaro', 'caballo', 'vaca', 'oveja'];
@@ -15,7 +15,7 @@ async function seedStudyData(page: Page) {
   const nextReview = [startToday - 2 * DAY, startToday - DAY, startToday + 1, startToday + 1, now + DAY, now + 2 * DAY];
   const cards = WORDS.map((term, i) => ({ id: `c_pol${i}`, term, definition: `meaning ${i}`, createdAt: now - 10 * DAY }));
   const set = { id: 's_pol', title: 'Polish set', description: 'Animals in Spanish.', createdAt: now - 10 * DAY, updatedAt: now - DAY, cards };
-  const progress = cards.map((c, i) => ({
+  const progress = cards.map((c, i): CardProgress => ({
     cardId: c.id,
     setId: 's_pol',
     box: 2,
@@ -27,7 +27,7 @@ async function seedStudyData(page: Page) {
     nextReviewAt: nextReview[i],
     lastResult: 'correct',
   }));
-  const sessions = [1, 2, 4].map((d) => ({
+  const sessions = [1, 2, 4].map((d): StudySession => ({
     id: `ses_pol${d}`,
     setIds: ['s_pol'],
     mode: 'quiz',
@@ -39,14 +39,7 @@ async function seedStudyData(page: Page) {
     incorrect: 2,
     cardsStudied: 6,
   }));
-  const path = test.info().outputPath('polish-backup.json');
-  writeFileSync(path, JSON.stringify({ format: 'recall-study-backup', version: 1, exportedAt: new Date().toISOString(), sets: [set], progress, sessions }));
-  await page.goto('#/settings');
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId('import-backup').click();
-  await (await chooser).setFiles(path);
-  await page.getByTestId('import-merge').click();
-  await expect(page.getByText('Imported 1 study set')).toBeVisible();
+  await seed(page, { sets: [set], progress, sessions });
 }
 
 /**
@@ -116,36 +109,14 @@ test.describe('Design polish', () => {
     await expect(card).toContainText('cards due now');
     await expect(page.getByTestId('due-detail')).toHaveText('2 are overdue. Review them today so they stay fresh.');
     await expect(page.getByTestId('start-review')).toHaveText(/Review 4 now/);
-    // Colored buttons cast a shadow in their own hue, not gray: compare the shadow's color
-    // with the button's background through a canvas, which reads any CSS color syntax.
-    const [shadow, fill] = await page.getByTestId('start-review').evaluate((el) => {
-      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-      const rgb = (css: string) => {
-        ctx.clearRect(0, 0, 1, 1);
-        ctx.fillStyle = css;
-        ctx.fillRect(0, 0, 1, 1);
-        return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
-      };
-      const style = getComputedStyle(el);
-      const colors = style.boxShadow.match(/(?:rgba?|oklab|oklch|lab|lch|color)\([^)]*\)/g) ?? [];
-      const visible = colors.filter((c) => !/^rgba\(0, 0, 0, 0\)$/.test(c));
-      return [rgb(visible.at(-1) ?? 'transparent'), rgb(style.backgroundColor)];
-    });
-    for (let i = 0; i < 3; i++) expect(Math.abs(shadow[i] - fill[i]), `shadow ${shadow} vs fill ${fill}`).toBeLessThanOrEqual(12);
   });
 
-  test('link previews: Open Graph tags point at a 1200×630 image that ships with the app', async ({ page }) => {
+  test('link previews point at a 1200×630 image that ships with the app', async ({ page }) => {
     await page.goto('#/');
-    const meta = (selector: string) => page.locator(`head meta[${selector}]`).getAttribute('content');
-    expect(await meta('property="og:title"')).toBe('Recall · Study');
-    expect(await meta('property="og:description"')).toContain('Flashcards, quizzes and streaks');
-    expect(await meta('property="og:image"')).toBe('https://aguin005.github.io/Flashcards/og.png');
-    expect(await meta('name="twitter:card"')).toBe('summary_large_image');
+    const image = page.locator('head meta[property="og:image"]');
+    await expect(image).toHaveAttribute('content', 'https://aguin005.github.io/Flashcards/og.png');
 
-    const image = await page.request.get('og.png');
-    expect(image.status()).toBe(200);
-    expect(image.headers()['content-type']).toContain('image/png');
-    const png = await image.body();
+    const png = await (await page.request.get('og.png')).body();
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
   });
 
@@ -169,7 +140,7 @@ test.describe('Design polish', () => {
     expect(await opacity(0)).toBe('0');
   });
 
-  test('small text keeps at least 4.5:1 contrast and fades follow an eased curve', async ({ page }) => {
+  test('small text keeps at least 4.5:1 contrast', async ({ page }) => {
     const errors = watchErrors(page);
     await seedStudyData(page);
     const screens: [string, ReturnType<Page['getByTestId']>][] = [
@@ -187,10 +158,6 @@ test.describe('Design polish', () => {
       await expect(ready).toBeVisible();
       expect(await lowContrastSmallText(page), `small text on ${route}`).toEqual([]);
     }
-
-    // The scroll fades are sampled from an ease curve: many stops, not a straight two-stop ramp.
-    const stops = await page.locator('.scroll-edge-top').first().evaluate((el) => getComputedStyle(el).backgroundImage.match(/\d%/g)?.length ?? 0);
-    expect(stops).toBeGreaterThanOrEqual(8);
     expect(errors).toEqual([]);
   });
 

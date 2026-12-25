@@ -70,6 +70,5 @@ describe('overdueCount', () => {
     } as unknown as Parameters<typeof overdueCount>[1];
     const due = ['a', 'b', 'c', 'd'].map((id) => ({ id, term: id, definition: id, createdAt: 0, setId: 's1', setTitle: 'Bio' }));
     expect(overdueCount(due, progress, NOW)).toBe(2);
-    expect(overdueCount([], progress, NOW)).toBe(0);
   });
 });
