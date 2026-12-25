@@ -20,7 +20,12 @@ export function loadPdfjs(): Promise<PdfjsModule> {
       import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker'),
     ])
       .then(([pdfjs, workerModule]) => {
-        pdfjs.GlobalWorkerOptions.workerPort = new workerModule.default();
+        const worker = new workerModule.default();
+        // A worker whose script fails to download does not throw, and would leave every import waiting.
+        worker.addEventListener('error', () => {
+          pdfjsPromise = null;
+        });
+        pdfjs.GlobalWorkerOptions.workerPort = worker;
         return pdfjs;
       })
       .catch((err) => {

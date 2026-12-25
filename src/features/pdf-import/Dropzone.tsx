@@ -1,6 +1,11 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { FileUp } from 'lucide-react';
+import { loadPdfjs } from '../../lib/pdf-parser';
 import { cn } from '../../lib/utils';
+
+// Start downloading the PDF reader while the file is still being chosen.
+// A failure stays quiet here, because the import itself loads again and reports it.
+const warmUp = () => void loadPdfjs().catch(() => undefined);
 
 export function Dropzone({ onFile, disabled }: { onFile: (file: File) => void; disabled?: boolean }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -20,7 +25,13 @@ export function Dropzone({ onFile, disabled }: { onFile: (file: File) => void; d
       tabIndex={disabled ? -1 : 0}
       aria-disabled={disabled}
       aria-label="Upload a PDF, or a .txt or .csv file. Drop a file here or press Enter to browse."
-      onClick={() => !disabled && inputRef.current?.click()}
+      onPointerEnter={warmUp}
+      onFocus={warmUp}
+      onDragEnter={warmUp}
+      onClick={() => {
+        warmUp();
+        if (!disabled) inputRef.current?.click();
+      }}
       onKeyDown={(e) => {
         if ((e.key === 'Enter' || e.key === ' ') && !disabled) {
           e.preventDefault();
