@@ -126,8 +126,7 @@ test.describe('Design polish', () => {
     await page.getByTestId('start-written').click();
     const input = page.getByTestId('written-input');
     await input.focus();
-    const ring = await input.evaluate((el) => getComputedStyle(el).boxShadow);
-    expect(ring, 'the focused answer box draws a ring').not.toBe('none');
+    await expect(input).not.toHaveCSS('box-shadow', 'none');
 
     await page.goto('#/progress');
     const days = page.locator('svg g[role="img"]');
@@ -135,9 +134,9 @@ test.describe('Design polish', () => {
     await days.nth(0).focus();
     await page.keyboard.press('Tab');
     await expect(days.nth(1)).toBeFocused();
-    const opacity = (i: number) => days.nth(i).getByTestId('chart-focus-ring').evaluate((el) => getComputedStyle(el).opacity);
-    expect(await opacity(1)).toBe('1');
-    expect(await opacity(0)).toBe('0');
+    const ring = (i: number) => days.nth(i).getByTestId('chart-focus-ring');
+    await expect(ring(1)).toHaveCSS('opacity', '1');
+    await expect(ring(0)).toHaveCSS('opacity', '0');
   });
 
   test('small text keeps at least 4.5:1 contrast', async ({ page }) => {

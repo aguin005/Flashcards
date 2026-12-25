@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardsToTsv, formatForFileName, parsePastedText } from '../../src/lib/paste-parser';
+import { cardsToTsv, formatForFileName, parseCsv, parsePastedText } from '../../src/lib/paste-parser';
 
 const pairs = (text: string, format: Parameters<typeof parsePastedText>[1]['format'], separator?: string) =>
   parsePastedText(text, { format, separator }).entries.map((e) => [e.term, e.definition, e.example]);
@@ -34,6 +34,10 @@ describe('paste parser', () => {
       ['say "hi"', 'greeting', ''],
       ['note', 'line one line two', ''],
     ]);
+  });
+
+  it('does not read the line break at the end of a CSV as another row', () => {
+    expect(parseCsv('a,b\n')).toEqual([['a', 'b']]);
   });
 
   it('splits at the first custom separator only', () => {
