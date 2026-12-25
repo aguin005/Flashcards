@@ -260,7 +260,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       const setsToSave: StudySet[] = [];
       const progressToSave: CardProgress[] = [];
       for (const set of parsed.sets) {
-        const setProgress = parsed.progress.filter((p) => set.cards.some((c) => c.id === p.cardId));
+        const cardIds = new Set(set.cards.map((c) => c.id));
+        const setProgress = parsed.progress.filter((p) => cardIds.has(p.cardId));
         const collides =
           existingSetIds.has(set.id) || set.cards.some((c) => existingCardIds.has(c.id));
         if (mode === 'copy' && collides) {
