@@ -1,9 +1,12 @@
+import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 
 // End-to-end tests run against the production build served under the same
 // subpath that GitHub Pages uses, so asset and worker URLs are exercised for real.
 const PORT = 4173;
 const BASE = '/Flashcards/';
+// Claude Code cloud sessions have this Chromium in place of the one Playwright downloads.
+const CLOUD_CHROMIUM = '/opt/pw-browsers/chromium';
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -18,6 +21,7 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}${BASE}`,
     trace: 'retain-on-failure',
     acceptDownloads: true,
+    launchOptions: existsSync(CLOUD_CHROMIUM) ? { executablePath: CLOUD_CHROMIUM } : {},
   },
   projects: [
     // Desktop runs with reduced motion, phones with every animation, so both ways get used.
