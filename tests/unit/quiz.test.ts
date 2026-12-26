@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildQuestion, buildQuiz, optionCapacity, rebuildQuestions } from '../../src/lib/quiz';
 import { normalizeText, seededRng } from '../../src/lib/utils';
-import { makeCards } from './helpers';
+import { countReads, makeCards } from './helpers';
 
 const cards = makeCards([
   ['Mitosis', 'Cell division producing two identical daughter cells'],
@@ -39,6 +39,22 @@ describe('quiz generation', () => {
     q.options.forEach((o) => expect(terms.has(o.text)).toBe(true));
   });
 
+  it('takes distractors from the same set before other sets', () => {
+    const chemistry = makeCards(
+      [
+        ['Atom', 'Smallest unit of an element'],
+        ['Ion', 'Particle with an electric charge'],
+        ['Isotope', 'Form of an element with a different number of neutrons'],
+        ['Molecule', 'Group of bonded atoms'],
+      ],
+      's2',
+    );
+    for (let seed = 1; seed < 20; seed++) {
+      const q = buildQuestion(chemistry[0], [...cards, ...chemistry], 'term-to-definition', seededRng(seed))!;
+      expect(q.options.map((o) => o.cardId).sort()).toEqual(chemistry.map((c) => c.id));
+    }
+  });
+
   it('uses fewer options when the set is small', () => {
     const small = cards.slice(0, 2);
     const q = buildQuestion(small[0], small, 'term-to-definition', seededRng(1))!;
@@ -71,5 +87,11 @@ describe('quiz generation', () => {
     const retry = rebuildQuestions(quiz.slice(0, 2), cards, seededRng(10));
     expect(retry).toHaveLength(2);
     retry.forEach((q) => expect(q.options[q.correctIndex].cardId).toBe(q.card.id));
+  });
+
+  it('does about four times the work for four times the cards', () => {
+    const reads = (n: number) =>
+      countReads(n, (set) => buildQuiz(set, set, { count: n, direction: 'mixed', rng: seededRng(1) }));
+    expect(reads(400)).toBeLessThan(6 * reads(100));
   });
 });
