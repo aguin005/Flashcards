@@ -8,7 +8,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import StudyPage from './pages/StudyPage';
 
 // Route-level code splitting keeps the first load small; PDF.js is only fetched on the upload screens.
-// The study page and its flashcards are part of that first load, so the first card opens at once.
+// The study page and its modes are part of that first load: a screen that loads late shows a spinner for at least 300 ms.
 const SetsPage = lazy(() => import('./pages/SetsPage'));
 const SetDetailPage = lazy(() => import('./pages/SetDetailPage'));
 const SetEditorPage = lazy(() => import('./pages/SetEditorPage'));

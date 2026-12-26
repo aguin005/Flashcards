@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarCheck, Layers } from 'lucide-react';
 import { useAppData } from '../state/AppData';
@@ -7,13 +7,12 @@ import { ScreenLoader } from '../components/layout/ScreenLoader';
 import { EmptyState, Spinner } from '../components/ui/primitives';
 import { buttonClass } from '../components/ui/Button';
 import Flashcards from '../features/flashcards/Flashcards';
+import Matching from '../features/matching/Matching';
+import Quiz from '../features/quiz/Quiz';
+import Written from '../features/written/Written';
 import { dueCards, toStudyCards } from '../lib/stats';
 import type { StudyCard } from '../types';
 import { flashcardStateKey } from '../state/AppData';
-
-const Quiz = lazy(() => import('../features/quiz/Quiz'));
-const Written = lazy(() => import('../features/written/Written'));
-const Matching = lazy(() => import('../features/matching/Matching'));
 
 export interface StudyModeProps {
   cards: StudyCard[];
@@ -125,6 +124,7 @@ export default function StudyPage() {
       />
     );
   } else {
+    // Every mode is in the main file already. The loader stays because it also catches a crash.
     body = (
       <ScreenLoader>
         {mode === 'flashcards' && <Flashcards key={key} {...props} />}
