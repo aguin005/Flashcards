@@ -5,11 +5,11 @@ import { useAppData } from '../state/AppData';
 import { FocusLayout } from '../components/layout/FocusLayout';
 import { EmptyState, Spinner } from '../components/ui/primitives';
 import { buttonClass } from '../components/ui/Button';
+import Flashcards from '../features/flashcards/Flashcards';
 import { dueCards, toStudyCards } from '../lib/stats';
 import type { StudyCard } from '../types';
 import { flashcardStateKey } from '../state/AppData';
 
-const Flashcards = lazy(() => import('../features/flashcards/Flashcards'));
 const Quiz = lazy(() => import('../features/quiz/Quiz'));
 const Written = lazy(() => import('../features/written/Written'));
 const Matching = lazy(() => import('../features/matching/Matching'));
