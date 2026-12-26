@@ -1,10 +1,11 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Settings, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { NAV_ITEMS, type NavItem } from './nav';
 import { GlobalSearch } from './GlobalSearch';
 import { ThemeToggle } from './ThemeToggle';
 import { Logo } from './Logo';
+import { ScreenLoader } from './ScreenLoader';
 import { useAppData } from '../../state/AppData';
 import { dueCards } from '../../lib/stats';
 import { cn } from '../../lib/utils';
@@ -230,15 +231,9 @@ export function AppLayout() {
         <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 pt-6 pb-28 outline-none sm:px-6 lg:px-8 lg:pb-12">
           <StorageBanner />
           {ready ? (
-            <Suspense
-              fallback={
-                <div className="flex justify-center py-24">
-                  <Spinner />
-                </div>
-              }
-            >
+            <ScreenLoader>
               <Outlet />
-            </Suspense>
+            </ScreenLoader>
           ) : (
             <div className="flex justify-center py-24">
               <Spinner label="Loading your study data" />

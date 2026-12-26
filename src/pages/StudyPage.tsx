@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarCheck, Layers } from 'lucide-react';
 import { useAppData } from '../state/AppData';
 import { FocusLayout } from '../components/layout/FocusLayout';
+import { ScreenLoader } from '../components/layout/ScreenLoader';
 import { EmptyState, Spinner } from '../components/ui/primitives';
 import { buttonClass } from '../components/ui/Button';
 import Flashcards from '../features/flashcards/Flashcards';
@@ -125,18 +126,12 @@ export default function StudyPage() {
     );
   } else {
     body = (
-      <Suspense
-        fallback={
-          <div className="flex justify-center py-24">
-            <Spinner />
-          </div>
-        }
-      >
+      <ScreenLoader>
         {mode === 'flashcards' && <Flashcards key={key} {...props} />}
         {mode === 'quiz' && <Quiz key={key} {...props} />}
         {mode === 'written' && <Written key={key} {...props} />}
         {mode === 'match' && <Matching key={key} {...props} />}
-      </Suspense>
+      </ScreenLoader>
     );
   }
 

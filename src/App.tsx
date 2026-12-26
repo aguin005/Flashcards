@@ -1,8 +1,7 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, useEffect } from 'react';
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
 import { ConfirmProvider, ToastProvider } from './components/ui/feedback';
-import { Spinner } from './components/ui/primitives';
 import { AppDataProvider } from './state/AppData';
 import { applyTheme, applyTransparency, usePrefs } from './lib/storage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -43,14 +42,6 @@ function ScrollToTop() {
   return null;
 }
 
-function PageFallback() {
-  return (
-    <div className="flex justify-center py-24">
-      <Spinner />
-    </div>
-  );
-}
-
 export function App() {
   return (
     <ToastProvider>
@@ -59,25 +50,23 @@ export function App() {
           <ThemeSync />
           <HashRouter>
             <ScrollToTop />
-            <Suspense fallback={<PageFallback />}>
-              <Routes>
-                <Route element={<AppLayout />}>
-                  <Route index element={<DashboardPage />} />
-                  <Route path="sets" element={<SetsPage />} />
-                  <Route path="sets/new" element={<SetEditorPage />} />
-                  <Route path="sets/:setId" element={<SetDetailPage />} />
-                  <Route path="sets/:setId/edit" element={<SetEditorPage />} />
-                  <Route path="upload" element={<UploadPage />} />
-                  <Route path="upload/:importId" element={<ImportReviewPage />} />
-                  <Route path="review" element={<ReviewDuePage />} />
-                  <Route path="progress" element={<ProgressPage />} />
-                  <Route path="streak" element={<StreakPage />} />
-                  <Route path="settings" element={<SettingsPage />} />
-                  <Route path="*" element={<NotFoundPage />} />
-                </Route>
-                <Route path="study/:mode" element={<StudyPage />} />
-              </Routes>
-            </Suspense>
+            <Routes>
+              <Route element={<AppLayout />}>
+                <Route index element={<DashboardPage />} />
+                <Route path="sets" element={<SetsPage />} />
+                <Route path="sets/new" element={<SetEditorPage />} />
+                <Route path="sets/:setId" element={<SetDetailPage />} />
+                <Route path="sets/:setId/edit" element={<SetEditorPage />} />
+                <Route path="upload" element={<UploadPage />} />
+                <Route path="upload/:importId" element={<ImportReviewPage />} />
+                <Route path="review" element={<ReviewDuePage />} />
+                <Route path="progress" element={<ProgressPage />} />
+                <Route path="streak" element={<StreakPage />} />
+                <Route path="settings" element={<SettingsPage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+              <Route path="study/:mode" element={<StudyPage />} />
+            </Routes>
           </HashRouter>
         </AppDataProvider>
       </ConfirmProvider>
