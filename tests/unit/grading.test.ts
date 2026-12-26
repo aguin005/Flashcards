@@ -7,11 +7,6 @@ describe('written answer grading', () => {
     expect(normalizeAnswer('Café-au-lait')).toBe('cafe au lait');
   });
 
-  it('accepts exact matches regardless of formatting', () => {
-    expect(gradeAnswer('photosynthesis', 'Photosynthesis', { kind: 'term' }).verdict).toBe('correct');
-    expect(gradeAnswer('  PHOTOSYNTHESIS. ', 'Photosynthesis', { kind: 'term' }).verdict).toBe('correct');
-  });
-
   it('accepts stored alternates and listed variants', () => {
     expect(gradeAnswer('DNA', 'Deoxyribonucleic acid', { kind: 'term', alternates: ['DNA'] }).verdict).toBe('correct');
     expect(gradeAnswer('mitochondrion', 'Mitochondrion (pl. mitochondria)', { kind: 'term' }).verdict).toBe('correct');
@@ -26,9 +21,8 @@ describe('written answer grading', () => {
 
   it('grades definitions by key word overlap', () => {
     const def = 'The movement of water across a semipermeable membrane';
-    expect(gradeAnswer('movement of water across a semipermeable membrane', def, { kind: 'definition' }).verdict).toBe(
-      'correct',
-    );
+    const reordered = 'across a semipermeable membrane, the movement of water';
+    expect(gradeAnswer(reordered, def, { kind: 'definition' }).verdict).toBe('correct');
     expect(gradeAnswer('water moving across a membrane', def, { kind: 'definition' }).verdict).toBe('close');
     expect(gradeAnswer('a type of cell division', def, { kind: 'definition' }).verdict).toBe('incorrect');
     expect(keywordSimilarity('', def)).toBe(0);

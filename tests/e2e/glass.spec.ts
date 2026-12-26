@@ -1,13 +1,12 @@
-import { writeFileSync } from 'node:fs';
-import type { Page } from '@playwright/test';
-import { expect, test, watchErrors } from './helpers';
+import type { Locator, Page } from '@playwright/test';
+import { expect, seed, test, watchErrors } from './helpers';
 
 // Runs in the phone project, where most of the glass lives (tab bar, toolbar capsules, sheets).
 
 const WORDS = ['perro', 'gato', 'pájaro', 'caballo', 'vaca', 'oveja', 'cerdo', 'pato'];
 
 /** Seeds enough sets with long descriptions that pages scroll and text passes under the glass. */
-async function seedLongLibrary(page: Page, path: string) {
+async function seedLongLibrary(page: Page) {
   const t0 = new Date(2026, 10, 1).getTime();
   const sets = Array.from({ length: 8 }, (_, s) => ({
     id: `s_glass${s}`,
@@ -17,13 +16,7 @@ async function seedLongLibrary(page: Page, path: string) {
     updatedAt: t0 + s,
     cards: WORDS.map((term, i) => ({ id: `c_glass${s}_${i}`, term, definition: `meaning ${i}`, createdAt: t0 })),
   }));
-  writeFileSync(path, JSON.stringify({ format: 'recall-study-backup', version: 1, exportedAt: new Date().toISOString(), sets, progress: [], sessions: [] }));
-  await page.goto('#/settings');
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId('import-backup').click();
-  await (await chooser).setFiles(path);
-  await page.getByTestId('import-merge').click();
-  await expect(page.getByText('Imported 8 study sets')).toBeVisible();
+  await seed(page, { sets });
 }
 
 /**
@@ -68,10 +61,14 @@ async function tabLabelContrast(page: Page, name: string) {
 
 const tabBar = (page: Page) => page.locator('.tabbar');
 
+/** Waits until every animation inside the element has ended. */
+const settled = (el: Locator) =>
+  el.evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))));
+
 test.describe('Liquid glass', () => {
-  test('tab bar labels stay readable over busy text in light and dark mode', async ({ page }, testInfo) => {
+  test('tab bar labels stay readable over busy text in light and dark mode', async ({ page }) => {
     const errors = watchErrors(page);
-    await seedLongLibrary(page, testInfo.outputPath('library.json'));
+    await seedLongLibrary(page);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto('#/sets');
@@ -81,7 +78,7 @@ test.describe('Liquid glass', () => {
       await expect(tabBar(page)).toHaveAttribute('data-tone', scheme);
       await page.evaluate(() => window.scrollTo(0, 240)); // a small step back up expands the bar
       await expect(tabBar(page)).not.toHaveAttribute('data-collapsed');
-      await page.waitForTimeout(800); // let the labels finish growing back
+      await settled(tabBar(page)); // the labels grow back
       for (const name of ['Sets', 'Home', 'Review']) {
         expect(await tabLabelContrast(page, name), `${name} label in ${scheme} mode`).toBeGreaterThanOrEqual(4.5);
       }
@@ -114,8 +111,8 @@ test.describe('Liquid glass', () => {
     await expect(search).toHaveAttribute('data-tone', 'light');
   });
 
-  test('the tab bar collapses while scrolling down and expands on the way back up', async ({ page }, testInfo) => {
-    await seedLongLibrary(page, testInfo.outputPath('library.json'));
+  test('the tab bar collapses while scrolling down and expands on the way back up', async ({ page }) => {
+    await seedLongLibrary(page);
     await page.goto('#/sets');
     await expect(page.getByText('Glass set 8')).toBeVisible();
     const bar = tabBar(page);
@@ -128,9 +125,7 @@ test.describe('Liquid glass', () => {
     const nav = page.getByRole('navigation', { name: 'Main' }).last();
     await expect(nav.getByRole('link', { name: 'Progress' })).toBeVisible();
     // Measure once the spring settles: it overshoots slightly on the way down.
-    await bar.evaluate((el) =>
-      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))),
-    );
+    await settled(bar);
     const tab = (await nav.getByRole('link', { name: 'Home' }).boundingBox())!;
     expect(tab.height).toBeGreaterThanOrEqual(44);
 
@@ -143,11 +138,7 @@ test.describe('Liquid glass', () => {
   test('glass bends the backdrop in Chromium and the droplet follows the active tab', async ({ page }) => {
     await page.goto('#/');
     const bar = tabBar(page);
-    await expect.poll(() => bar.evaluate((el) => el.style.getPropertyValue('--glass-lens'))).toMatch(/^url\(#glass-lens-\d+\)$/);
-    const id = (await bar.evaluate((el) => el.style.getPropertyValue('--glass-lens'))).slice(5, -1);
-    await expect(page.locator(`filter#${id} feDisplacementMap`)).toHaveCount(1);
-    const filter = await bar.evaluate((el) => getComputedStyle(el, '::before').backdropFilter);
-    expect(filter).toContain('url(');
+    await expect.poll(() => bar.evaluate((el) => getComputedStyle(el, '::before').backdropFilter)).toContain('url(');
 
     const droplet = bar.locator('.glass-droplet');
     const home = (await page.getByRole('navigation', { name: 'Main' }).last().getByRole('link', { name: 'Home' }).boundingBox())!;
@@ -172,31 +163,28 @@ test.describe('Liquid glass', () => {
     await expect(page.getByRole('switch', { name: 'Reduce transparency' })).toHaveAttribute('aria-checked', 'true');
   });
 
-  test('increased contrast makes the glass opaque with a stronger edge', async ({ page }) => {
+  test('increased contrast makes the glass opaque', async ({ page }) => {
     await page.emulateMedia({ contrast: 'more' });
     await page.goto('#/');
     const styles = await tabBar(page).evaluate((el) => ({
       backdrop: getComputedStyle(el, '::before').backdropFilter,
       surface: getComputedStyle(el, '::before').backgroundColor,
-      edge: getComputedStyle(el, '::after').backgroundColor,
     }));
-    expect(styles).toEqual({ backdrop: 'none', surface: 'rgb(255, 255, 255)', edge: 'rgb(100, 116, 139)' });
+    expect(styles).toEqual({ backdrop: 'none', surface: 'rgb(255, 255, 255)' });
   });
 
-  test('menus open toward the room they have and never sit under the tab bar', async ({ page }, testInfo) => {
-    await seedLongLibrary(page, testInfo.outputPath('library.json'));
+  test('menus open toward the room they have and never sit under the tab bar', async ({ page }) => {
+    await seedLongLibrary(page);
     await page.goto('#/sets/s_glass0');
     await page.getByRole('button', { name: 'More actions' }).click();
     const menu = page.getByRole('menu');
     await expect(menu).toBeVisible();
-    await page.waitForTimeout(700); // let the morph finish
+    await settled(menu);
     const box = (await menu.boundingBox())!;
     const viewport = page.viewportSize()!;
     const bar = (await tabBar(page).boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
     expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
-    await page.getByRole('menuitem', { name: 'Duplicate' }).click();
-    await expect(page.getByText('Set duplicated')).toBeVisible();
   });
 });

@@ -39,12 +39,12 @@ jobs:
         run: npm test
 
   e2e:
-    name: end-to-end ${{ matrix.part }} of 2
+    name: end-to-end ${{ matrix.part }} of 3
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3]
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -64,7 +64,7 @@ jobs:
         run: npx playwright install --only-shell chromium
 
       - name: End-to-end tests (production build under /Flashcards/)
-        run: npm run test:e2e -- --shard=${{ matrix.part }}/2
+        run: npm run test:e2e -- --shard=${{ matrix.part }}/3
 
       - name: Upload Playwright report on failure
         if: failure()

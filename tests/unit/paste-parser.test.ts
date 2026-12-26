@@ -34,7 +34,10 @@ describe('paste parser', () => {
       ['say "hi"', 'greeting', ''],
       ['note', 'line one line two', ''],
     ]);
-    expect(parseCsv('a,b\r\n'.replace('\r', ''))).toEqual([['a', 'b']]);
+  });
+
+  it('does not read the line break at the end of a CSV as another row', () => {
+    expect(parseCsv('a,b\n')).toEqual([['a', 'b']]);
   });
 
   it('splits at the first custom separator only', () => {

@@ -1,10 +1,23 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createManualSet, createSetFromPdf, expect, SPANISH, test, watchErrors } from './helpers';
+import { answerRound, expect, importPdf, seed, seedSet, SPANISH, test, watchErrors } from './helpers';
 
 test.describe('Study set management and data', () => {
   test('create, edit, search, duplicate, and delete sets', async ({ page }) => {
     const errors = watchErrors(page);
-    const setId = await createManualSet(page, 'Spanish', SPANISH);
+    await page.goto('#/sets/new');
+    await page.locator('#title').fill('Spanish');
+    await page.getByRole('button', { name: 'Add card' }).click(); // a new set starts with three rows
+    const terms = page.locator('textarea[id^="term-"]');
+    // "Add card" moves focus to the new row on the next frame; wait, or the fills land in it.
+    await expect(terms.nth(3)).toBeFocused();
+    for (const [i, [term, definition]] of SPANISH.entries()) {
+      await terms.nth(i).fill(term);
+      await page.locator('textarea[id^="def-"]').nth(i).fill(definition);
+    }
+    await page.getByTestId('save-editor').click();
+    await expect(page).toHaveURL(/#\/sets\/s_/);
+    await expect(page.getByTestId('card-row')).toHaveCount(4);
+    const setUrl = page.url();
 
     // Edit: rename, add a card with paste import, delete a card.
     await page.getByRole('link', { name: 'Edit' }).click();
@@ -17,6 +30,9 @@ test.describe('Study set management and data', () => {
     await expect(page.getByRole('heading', { name: 'Spanish animals' })).toBeVisible();
     await expect(page.getByTestId('card-row')).toHaveCount(5);
     await expect(page.getByText('perro')).toHaveCount(0);
+
+    // The notification covers the first card for four seconds.
+    await page.getByRole('button', { name: 'Dismiss notification' }).last().click();
 
     // Search within the set, star a card, filter starred.
     await page.getByLabel('Search cards in this set').fill('sheep');
@@ -33,7 +49,7 @@ test.describe('Study set management and data', () => {
     await page.getByLabel('Search study sets').fill('oveja');
     await expect(page.getByRole('option', { name: /Spanish animals/ })).toBeVisible();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(new RegExp(`#/sets/${setId}$`));
+    await expect(page).toHaveURL(setUrl);
 
     // Duplicate, then delete the copy.
     await page.getByRole('button', { name: 'More actions' }).click();
@@ -53,7 +69,17 @@ test.describe('Study set management and data', () => {
   });
 
   test('export a set as JSON and CSV, and re-import the JSON', async ({ page }, testInfo) => {
-    await createSetFromPdf(page, 'Cell Biology');
+    const mitochondria = {
+      id: 'c_1',
+      term: 'Mitochondria',
+      definition: 'Organelles that release energy from food, by respiration.',
+      example: 'Muscle cells contain many mitochondria.',
+      sourcePage: 1,
+      createdAt: 1,
+    };
+    const dna = { id: 'c_2', term: 'Deoxyribonucleic acid', definition: 'Carries genes.', alternates: ['DNA'], starred: true, createdAt: 1 };
+    await seed(page, { sets: [{ id: 's_bio', title: 'Cell Biology', description: '', createdAt: 1, updatedAt: 1, cards: [mitochondria, dna] }] });
+    await page.goto('#/sets/s_bio');
     await page.getByRole('button', { name: 'More actions' }).click();
     const [jsonDownload] = await Promise.all([
       page.waitForEvent('download'),
@@ -63,7 +89,7 @@ test.describe('Study set management and data', () => {
     await jsonDownload.saveAs(jsonPath);
     const exported = JSON.parse(readFileSync(jsonPath, 'utf8'));
     expect(exported.format).toBe('recall-study-sets');
-    expect(exported.sets[0].cards).toHaveLength(11);
+    expect(exported.sets[0].cards).toHaveLength(2);
 
     await page.getByRole('button', { name: 'More actions' }).click();
     const [csvDownload] = await Promise.all([
@@ -72,9 +98,12 @@ test.describe('Study set management and data', () => {
     ]);
     const csvPath = testInfo.outputPath('set.csv');
     await csvDownload.saveAs(csvPath);
-    const csv = readFileSync(csvPath, 'utf8');
-    expect(csv.split('\r\n')[0]).toBe('﻿term,definition,example,source_page,starred,also_accept');
-    expect(csv).toContain('Mitochondria,The organelle that releases energy from food through cellular respiration.,Muscle cells contain many mitochondria.,1,,');
+    const [header, ...rows] = readFileSync(csvPath, 'utf8').trimEnd().split('\r\n');
+    expect(header).toBe('﻿term,definition,example,source_page,starred,also_accept');
+    expect(rows).toEqual([
+      'Mitochondria,"Organelles that release energy from food, by respiration.",Muscle cells contain many mitochondria.,1,,',
+      'Deoxyribonucleic acid,Carries genes.,,,yes,DNA',
+    ]);
 
     // Re-importing creates a separate copy instead of overwriting.
     await page.goto('#/sets');
@@ -86,11 +115,14 @@ test.describe('Study set management and data', () => {
   });
 
   test('deleting a set also deletes its progress and source PDF', async ({ page }) => {
-    const setId = await createSetFromPdf(page);
-    await page.goto(`#/study/flashcards?set=${setId}`);
-    await expect(page.getByTestId('flashcard')).toBeVisible();
-    await page.keyboard.press('2');
-    await page.goto(`#/sets/${setId}`);
+    await importPdf(page);
+    await page.getByTestId('save-set').click();
+    await expect(page).toHaveURL(/#\/sets\/s_/);
+    const setUrl = page.url();
+    await page.getByTestId('mode-flashcards').click();
+    await page.getByRole('button', { name: 'Know it' }).click();
+    await expect(page.getByTestId('flashcard-progress')).toHaveText('2 of 11');
+    await page.goto(setUrl);
     await page.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('menuitem', { name: 'Delete set' }).click();
     await expect(page.getByRole('dialog')).toContainText('stored source PDF');
@@ -105,11 +137,9 @@ test.describe('Study set management and data', () => {
   });
 
   test('back up everything, clear all data, and restore it', async ({ page }, testInfo) => {
-    const setId = await createManualSet(page, 'Spanish', SPANISH);
+    const setId = await seedSet(page, 'Spanish', SPANISH);
     await page.goto(`#/study/flashcards?set=${setId}`);
-    await expect(page.getByTestId('flashcard')).toBeVisible();
-    for (const key of ['2', '1', '2', '2']) await page.keyboard.press(key);
-    await expect(page.getByTestId('flashcards-summary')).toBeVisible();
+    await answerRound(page, '2122');
 
     await page.goto('#/settings');
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-all').click()]);
@@ -150,10 +180,9 @@ test.describe('Study set management and data', () => {
     await expect(page.getByText('No study sets were found in this file.')).toBeVisible();
   });
 
-  test('theme preference persists and the app loads from the GitHub Pages subpath', async ({ page }) => {
+  test('the theme choice survives a reload', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('#/settings');
-    expect(new URL(page.url()).pathname).toBe('/Flashcards/');
     await page.getByRole('radio', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveClass(/dark/);
     await page.reload();

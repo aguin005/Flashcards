@@ -1,43 +1,25 @@
-import { writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { createManualSet, expect, SPANISH, test, watchErrors } from './helpers';
+import type { StudySession } from '../../src/types';
+import { answerRound, expect, seed, seedSet, SPANISH, test, watchErrors } from './helpers';
 
 // Thursday, December 10, 2026, mid-afternoon: far from midnight, so the day never rolls over mid-test.
 const NOW = new Date(2026, 11, 10, 15, 0);
 
-/** A backup with one 4-card set and a 4-answer session on each given day (offsets from NOW). */
-function writeBackup(path: string, studiedDays: number[]) {
+/** Seeds one 4-card set and a 4-answer session on each given day (offsets from NOW). */
+async function seedStudiedDays(page: Page, studiedDays: number[]) {
   const t0 = new Date(2026, 10, 1).getTime();
-  const set = {
-    id: 's_seed',
-    title: 'Spanish',
-    description: '',
-    createdAt: t0,
-    updatedAt: t0,
-    cards: SPANISH.map(([term, definition], i) => ({ id: `c_seed${i}`, term, definition, createdAt: t0 })),
-  };
-  const sessions = studiedDays.map((offset, i) => {
+  const cards = SPANISH.map(([term, definition], i) => ({ id: `c_seed${i}`, term, definition, createdAt: t0 }));
+  const sessions = studiedDays.map((offset, i): StudySession => {
     const start = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + offset, 12).getTime();
     return { id: `ss_seed${i}`, setIds: ['s_seed'], mode: 'quiz', isReview: false, startedAt: start, endedAt: start + 60_000, total: 4, correct: 4, incorrect: 0, cardsStudied: 4 };
   });
-  writeFileSync(path, JSON.stringify({ format: 'recall-study-backup', version: 1, exportedAt: NOW.toISOString(), sets: [set], progress: [], sessions }));
-}
-
-async function importBackup(page: Page, path: string) {
-  await page.goto('#/settings');
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId('import-backup').click();
-  await (await chooser).setFiles(path);
-  await page.getByTestId('import-merge').click();
-  await expect(page.getByText('Imported 1 study set')).toBeVisible();
+  await seed(page, { sets: [{ id: 's_seed', title: 'Spanish', description: '', createdAt: t0, updatedAt: t0, cards }], sessions });
 }
 
 /** Mark every card as known in a flashcards round: 4 answers. */
 async function studyRound(page: Page, setId: string) {
   await page.goto(`#/study/flashcards?set=${setId}`);
-  await expect(page.getByTestId('flashcard')).toBeVisible();
-  for (let i = 0; i < SPANISH.length; i++) await page.keyboard.press('2');
-  await expect(page.getByTestId('flashcards-summary')).toBeVisible();
+  await answerRound(page, '2222');
 }
 
 const dayRange = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -59,7 +41,7 @@ test.describe('Study streaks', () => {
 
   test('the first session of the day celebrates once and extends the streak', async ({ page }) => {
     const errors = watchErrors(page);
-    const setId = await createManualSet(page, 'Spanish', SPANISH);
+    const setId = await seedSet(page, 'Spanish', SPANISH);
 
     await page.goto('#/');
     await expect(page.getByTestId('streak-count')).toHaveText('0');
@@ -78,8 +60,7 @@ test.describe('Study streaks', () => {
 
     // A second session the same day does not celebrate again.
     await page.getByRole('button', { name: 'Restart all cards' }).click();
-    for (let i = 0; i < SPANISH.length; i++) await page.keyboard.press('2');
-    await expect(page.getByTestId('flashcards-summary')).toBeVisible();
+    await answerRound(page, '2222');
     await expect(celebration).toBeHidden();
 
     await page.goto('#/');
@@ -96,11 +77,9 @@ test.describe('Study streaks', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a freeze covers a missed day after 7 days in a row', async ({ page }, testInfo) => {
+  test('a freeze covers a missed day after 7 days in a row', async ({ page }) => {
     const errors = watchErrors(page);
-    const backup = testInfo.outputPath('streak.json');
-    writeBackup(backup, dayRange(-8, -2));
-    await importBackup(page, backup);
+    await seedStudiedDays(page, dayRange(-8, -2));
 
     await page.goto('#/');
     await expect(page.getByTestId('streak-count')).toHaveText('7');
@@ -119,11 +98,9 @@ test.describe('Study streaks', () => {
     expect(errors).toEqual([]);
   });
 
-  test('an ended streak can be won back by meeting the daily goal two days running', async ({ page }, testInfo) => {
+  test('an ended streak can be won back by meeting the daily goal two days running', async ({ page }) => {
     const errors = watchErrors(page);
-    const backup = testInfo.outputPath('streak.json');
-    writeBackup(backup, dayRange(-6, -2));
-    await importBackup(page, backup);
+    await seedStudiedDays(page, dayRange(-6, -2));
 
     await page.goto('#/');
     await expect(page.getByTestId('streak-count')).toHaveText('0');
@@ -142,7 +119,7 @@ test.describe('Study streaks', () => {
     await expect(page.getByTestId('streak-count')).toHaveText('1');
 
     // Day two: meet it again and the old streak comes back, plus both new days.
-    await page.clock.fastForward('24:00:00');
+    await page.clock.setSystemTime(NOW.getTime() + 86_400_000);
     await studyRound(page, 's_seed');
     const celebration = page.getByTestId('streak-celebration');
     await expect(page.getByTestId('celebration-count')).toHaveText('7');

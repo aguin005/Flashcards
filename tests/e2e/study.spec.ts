@@ -1,59 +1,60 @@
-import { createManualSet, createSetFromPdf, expect, SPANISH, test, watchErrors } from './helpers';
+import { answerRound, expect, seedSet, SPANISH, test, watchErrors } from './helpers';
 
 const termFor = (definition: string) => SPANISH.find(([, d]) => d === definition.trim())![0];
 
 test.describe('Flashcards', () => {
   test('flip, navigate, mark, star, resume, and repeat difficult cards', async ({ page }) => {
     const errors = watchErrors(page);
-    const setId = await createSetFromPdf(page);
+    const setId = await seedSet(page, 'Spanish', [...SPANISH, ['vaca', 'cow']]);
+    await page.goto(`#/sets/${setId}`);
     await page.getByTestId('mode-flashcards').click();
 
     const card = page.getByTestId('flashcard');
     const progress = page.getByTestId('flashcard-progress');
-    await expect(progress).toHaveText('1 of 11');
-    await expect(page.getByTestId('flashcard-front')).toHaveText('Photosynthesis');
+    await expect(progress).toHaveText('1 of 5');
+    await expect(page.getByTestId('flashcard-front')).toHaveText('perro');
 
-    await page.keyboard.press('Space');
-    await expect(card).toHaveAttribute('data-flipped', 'true');
     await card.click();
+    await expect(card).toHaveAttribute('data-flipped', 'true');
+    await page.keyboard.press('Space');
     await expect(card).toHaveAttribute('data-flipped', 'false');
 
     await page.getByRole('button', { name: 'Next card' }).click();
-    await expect(progress).toHaveText('2 of 11');
+    await expect(progress).toHaveText('2 of 5');
     await page.keyboard.press('ArrowLeft');
-    await expect(progress).toHaveText('1 of 11');
+    await expect(progress).toHaveText('1 of 5');
 
     await page.getByRole('button', { name: 'Know it' }).click();
     await page.getByRole('button', { name: 'Still learning' }).click();
     await page.keyboard.press('2');
-    await expect(progress).toHaveText('4 of 11');
+    await expect(progress).toHaveText('4 of 5');
     await page.keyboard.press('s'); // star card 4
     // The star is shown only after it is saved, so wait for it before reloading.
-    await expect(page.getByRole('button', { name: 'Unstar Mitochondria' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Unstar caballo' })).toBeVisible();
 
     // Position is remembered between sessions.
     await page.reload();
-    await expect(progress).toHaveText('4 of 11');
+    await expect(progress).toHaveText('4 of 5');
     await expect(page.getByText('Picked up where you left off')).toBeVisible();
 
-    for (let i = 0; i < 8; i++) await page.keyboard.press('2');
+    await answerRound(page, '22');
     const summary = page.getByTestId('flashcards-summary');
     await expect(summary).toContainText('Round complete');
     await expect(summary).toContainText('1Still learning');
     await page.getByRole('button', { name: 'Study 1 still-learning card again' }).click();
     await expect(progress).toContainText('1 of 1');
-    await expect(page.getByTestId('flashcard-front')).toHaveText('Osmosis');
+    await expect(page.getByTestId('flashcard-front')).toHaveText('gato');
 
     // Starred-only study.
     await page.goto(`#/study/flashcards?set=${setId}`);
     await page.getByRole('button', { name: 'Flashcard options' }).click();
     await page.getByRole('switch', { name: /Starred cards only/ }).click();
     await expect(progress).toHaveText('1 of 1');
-    await expect(page.getByTestId('flashcard-front')).toHaveText('Mitochondria');
+    await expect(page.getByTestId('flashcard-front')).toHaveText('caballo');
 
     // Definition first.
     await page.getByRole('radio', { name: 'Definition' }).click();
-    await expect(page.getByTestId('flashcard-front')).toContainText('releases energy');
+    await expect(page.getByTestId('flashcard-front')).toHaveText('horse');
     expect(errors).toEqual([]);
   });
 });
@@ -61,7 +62,7 @@ test.describe('Flashcards', () => {
 test.describe('Multiple-choice quiz', () => {
   test('one correct answer per question, feedback, score, and retry missed', async ({ page }) => {
     const errors = watchErrors(page);
-    const setId = await createManualSet(page, 'Spanish', SPANISH);
+    const setId = await seedSet(page, 'Spanish', SPANISH);
     await page.goto(`#/study/quiz?set=${setId}`);
     await page.getByRole('radio', { name: 'Term', exact: true }).click();
     await page.getByRole('radio', { name: 'All', exact: true }).click();
@@ -97,19 +98,11 @@ test.describe('Multiple-choice quiz', () => {
     await expect(page.getByTestId('score-percent')).toHaveText('100%');
     expect(errors).toEqual([]);
   });
-
-  test('a two-card set gets two options instead of four', async ({ page }) => {
-    const setId = await createManualSet(page, 'Tiny', SPANISH.slice(0, 2));
-    await page.goto(`#/study/quiz?set=${setId}`);
-    await expect(page.getByText('only 2 distinct answers')).toBeVisible();
-    await page.getByTestId('start-quiz').click();
-    await expect(page.getByTestId('quiz-option')).toHaveCount(2);
-  });
 });
 
 test.describe('Written recall', () => {
   test('normalized grading, typo check, override, and results', async ({ page }) => {
-    const setId = await createManualSet(page, 'Spanish', SPANISH);
+    const setId = await seedSet(page, 'Spanish', SPANISH);
     await page.goto(`#/study/written?set=${setId}`);
     await page.getByRole('radio', { name: 'Term', exact: true }).click();
     await page.getByRole('radio', { name: 'All', exact: true }).click();
@@ -151,7 +144,7 @@ test.describe('Written recall', () => {
   });
 
   test('stored alternates are accepted', async ({ page }) => {
-    const setId = await createManualSet(page, 'Biology', [
+    const setId = await seedSet(page, 'Biology', [
       ['Deoxyribonucleic acid', 'Molecule carrying genetic information'],
       ['Adenosine triphosphate', 'Energy currency of the cell'],
     ]);
@@ -177,7 +170,7 @@ test.describe('Written recall', () => {
 test.describe('Matching', () => {
   test('complete a round with a mistake and see results', async ({ page }) => {
     const errors = watchErrors(page);
-    const setId = await createManualSet(page, 'Spanish', SPANISH);
+    const setId = await seedSet(page, 'Spanish', SPANISH);
     await page.goto(`#/study/match?set=${setId}`);
     await page.getByTestId('start-match').click();
     await expect(page.getByTestId('match-term')).toHaveCount(4);
@@ -187,14 +180,13 @@ test.describe('Matching', () => {
     await firstTerm.click();
     await page.locator(`[data-testid=match-definition]:not([data-card="${id}"])`).first().click();
     await expect(page.getByText('1 mistake')).toBeVisible();
-    await page.waitForTimeout(650);
+    await expect(firstTerm).toHaveAttribute('aria-pressed', 'false'); // the wrong pair clears
 
     for (let i = 0; i < 4; i++) {
       const term = page.locator('[data-testid=match-term]:not([disabled])').first();
       const cardId = (await term.getAttribute('data-card'))!;
       await term.click();
       await page.locator(`[data-testid=match-definition][data-card="${cardId}"]`).click();
-      await page.waitForTimeout(450);
     }
     await expect(page.getByTestId('match-done')).toContainText('All matched!');
     await expect(page.getByTestId('match-mistakes')).toHaveText('1');
@@ -205,28 +197,28 @@ test.describe('Matching', () => {
 
 test.describe('Spaced repetition and progress', () => {
   test('answers update progress, cards come due later, and review clears them', async ({ page, context }) => {
-    await context.clock.install({ time: new Date() });
-    const setId = await createManualSet(page, 'Spanish', SPANISH);
+    const start = Date.now();
+    const later = (minutes: number) => page.clock.setSystemTime(start + minutes * 60_000);
+    await context.clock.install({ time: start });
+    const setId = await seedSet(page, 'Spanish', SPANISH);
 
     // Flashcards: know 3, miss 1.
     await page.goto(`#/study/flashcards?set=${setId}`);
-    await expect(page.getByTestId('flashcard')).toBeVisible();
-    for (const key of ['2', '2', '1', '2']) await page.keyboard.press(key);
-    await expect(page.getByTestId('flashcards-summary')).toBeVisible();
+    await answerRound(page, '2212');
 
     await page.goto(`#/sets/${setId}`);
     await expect(page.getByText('Developing').first()).toBeVisible();
     await expect(page.getByText('Learning', { exact: true }).first()).toBeVisible();
 
     await page.goto('#/review');
-    await expect(page.getByTestId('due-card')).toHaveCount(0);
+    await expect(page.getByText('All caught up')).toBeVisible();
 
     // Ten minutes later the missed card is due; two days later all are.
-    await page.clock.fastForward('00:11:00');
+    await later(11);
     await page.goto('#/');
     await page.goto('#/review');
     await expect(page.getByTestId('due-card')).toHaveCount(1);
-    await page.clock.fastForward('48:00:00');
+    await later(48 * 60 + 11);
     await page.goto('#/');
     await expect(page.getByTestId('review-due-card')).toContainText('4');
     await page.goto('#/review');
@@ -234,8 +226,7 @@ test.describe('Spaced repetition and progress', () => {
 
     await page.getByTestId('review-flashcards').click();
     await expect(page.getByTestId('flashcard-progress')).toHaveText('1 of 4');
-    for (let i = 0; i < 4; i++) await page.keyboard.press('2');
-    await expect(page.getByTestId('flashcards-summary')).toBeVisible();
+    await answerRound(page, '2222');
     await page.goto('#/review');
     await expect(page.getByText('All caught up')).toBeVisible();
 

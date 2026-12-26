@@ -50,6 +50,7 @@ describe('vocabulary extraction', () => {
   });
 
   it('joins wrapped definitions and fixes end-of-line hyphenation', () => {
+    expect(joinLines(['photo-', 'synthesis'])).toBe('photosynthesis');
     const { entries } = extractVocabulary([
       page(1, [
         'Homeostasis: the tendency of an organism to maintain stable internal',
@@ -238,7 +239,6 @@ describe('vocabulary extraction', () => {
     expect(isPlausibleTerm('Chapter 4')).toBe(false);
     expect(isPlausibleTerm('Theory of the')).toBe(false);
     expect(isPlausibleTerm('12:30')).toBe(false);
-    expect(joinLines(['self-', 'esteem'])).toBe('selfesteem');
   });
 });
 
@@ -248,6 +248,10 @@ describe('PDF line reconstruction', () => {
     transform: [size, 0, 0, size, x, y],
     width,
     height: size,
+  });
+
+  it('finds no lines on a page without text', () => {
+    expect(buildLines([], 1)).toEqual([]);
   });
 
   it('merges items on one baseline, adds spaces, and splits wide gaps into cells', () => {

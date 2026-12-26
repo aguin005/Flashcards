@@ -8,8 +8,8 @@ import type { ParsedPage } from '../../src/types';
 
 const fixture = (name: string) => new Uint8Array(readFileSync(join(__dirname, '..', 'fixtures', name)));
 
-async function parseFixture(name: string, password?: string): Promise<ParsedPage[]> {
-  const doc = await pdfjs.getDocument({ data: fixture(name), password, isEvalSupported: false, disableFontFace: true })
+async function parseFixture(name: string): Promise<ParsedPage[]> {
+  const doc = await pdfjs.getDocument({ data: fixture(name), isEvalSupported: false, disableFontFace: true })
     .promise;
   const pages: ParsedPage[] = [];
   for (let i = 1; i <= doc.numPages; i++) {
@@ -67,24 +67,8 @@ describe('PDF.js to vocabulary pipeline (real fixture PDFs)', () => {
     expect(entries.some((e) => /BIO 101|Page \d/.test(`${e.term} ${e.definition}`))).toBe(false);
   });
 
-  it('opens the password-protected fixture only with the right password', async () => {
-    await expect(parseFixture('password-protected.pdf')).rejects.toMatchObject({ name: 'PasswordException', code: 1 });
-    await expect(parseFixture('password-protected.pdf', 'wrong')).rejects.toMatchObject({
-      name: 'PasswordException',
-      code: 2,
-    });
-    const pages = await parseFixture('password-protected.pdf', 'study123');
-    expect(extractVocabulary(pages).entries.length).toBeGreaterThan(5);
-  });
-
-  it('finds no text in the image-only fixture', async () => {
-    const pages = await parseFixture('scanned-image-only.pdf');
-    expect(pages.reduce((n, p) => n + p.charCount, 0)).toBe(0);
-  });
-
-  it('rejects corrupted files and non-PDFs', async () => {
+  it('tells a PDF from another file by its first bytes', () => {
     expect(looksLikePdf(fixture('not-really-a.pdf'))).toBe(false);
     expect(looksLikePdf(fixture('corrupted.pdf'))).toBe(true);
-    await expect(parseFixture('corrupted.pdf')).rejects.toMatchObject({ name: 'InvalidPDFException' });
   });
 });

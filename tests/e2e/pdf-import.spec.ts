@@ -81,23 +81,22 @@ test.describe('PDF upload and vocabulary extraction', () => {
     await expect(page.getByText('Not saved yet')).toBeVisible();
   });
 
-  const errorCases: [string, string, RegExp][] = [
-    ['corrupted.pdf', 'corrupted', /looks damaged/],
-    ['not-really-a.pdf', 'not-pdf', /not a PDF/],
-    ['empty.pdf', 'empty-file', /empty/],
-    ['scanned-image-only.pdf', 'no-text', /No selectable text/],
-  ];
-  for (const [file, code, message] of errorCases) {
-    test(`reports a helpful error for ${file}`, async ({ page }) => {
-      await page.goto('#/upload');
+  test('a damaged, fake, empty or image-only file gets its own explanation', async ({ page }) => {
+    await page.goto('#/upload');
+    const card = page.getByTestId('upload-error');
+    for (const [file, code, message] of [
+      ['corrupted.pdf', 'corrupted', 'looks damaged'],
+      ['not-really-a.pdf', 'not-pdf', 'not a PDF'],
+      ['empty.pdf', 'empty-file', 'empty'],
+      ['scanned-image-only.pdf', 'no-text', 'No selectable text'],
+    ]) {
       await page.getByTestId('file-input').setInputFiles(fixture(file));
-      const card = page.getByTestId('upload-error');
       await expect(card).toHaveAttribute('data-code', code);
       await expect(card).toContainText(message);
       await card.getByRole('button', { name: 'Choose another file' }).click();
       await expect(page.getByTestId('dropzone')).toBeVisible();
-    });
-  }
+    }
+  });
 
   test('unlocks a password-protected PDF', async ({ page }) => {
     await page.goto('#/upload');

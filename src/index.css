@@ -210,7 +210,8 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    /* Any duration here, however short, shows every style change one frame late. */
+    transition: none !important;
   }
 }
 
