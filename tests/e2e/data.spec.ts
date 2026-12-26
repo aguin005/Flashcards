@@ -1,5 +1,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import type { StudySession } from '../../src/types';
 import { answerRound, expect, importPdf, seed, seedSet, SPANISH, test, watchErrors } from './helpers';
+
+/** A set whose cards were all answered once, in the form the app stores and exports. */
+function studiedSet(title: string, count: number) {
+  const cards = Array.from({ length: count }, (_, i) => ({ id: `${title} ${i}`, term: `Term ${i}`, definition: `Meaning ${i}`, createdAt: 1 }));
+  const progress = cards.map((c) => ({ cardId: c.id, setId: title, box: 1, reviews: 1, correct: 1, incorrect: 0, streak: 1 }));
+  const session: StudySession = { id: title, setIds: [title], mode: 'quiz', isReview: false, startedAt: 1, endedAt: 2, total: count, correct: count, incorrect: 0, cardsStudied: count };
+  return { sets: [{ id: title, title, description: '', cards, createdAt: 1, updatedAt: 1 }], progress, sessions: [session] };
+}
 
 test.describe('Study set management and data', () => {
   test('create, edit, search, duplicate, and delete sets', async ({ page }) => {
@@ -168,6 +177,48 @@ test.describe('Study set management and data', () => {
     await page.goto('#/progress');
     await expect(page.getByTestId('progress-stats')).toContainText('Cards studied4');
     await expect(page.getByTestId('progress-stats')).toContainText('Overall accuracy75%');
+  });
+
+  test('"Replace everything" changes nothing when it fails, and everything when it works', async ({ page }) => {
+    const errors = watchErrors(page);
+    const replaceEverything = async () => {
+      await page.goto('#/settings');
+      const chooser = page.waitForEvent('filechooser');
+      await page.getByTestId('import-backup').click();
+      const buffer = Buffer.from(JSON.stringify(studiedSet('New set', 3)));
+      await (await chooser).setFiles({ name: 'backup.json', mimeType: 'application/json', buffer });
+      await page.getByRole('button', { name: 'Replace everything' }).click();
+      await page.getByTestId('confirm-ok').click();
+    };
+    /** Sets, progress and history, first as the open app shows them and then as they are stored. */
+    const expectLibrary = async (title: string, cards: number) => {
+      await page.goto('#/progress');
+      for (const reload of [false, true]) {
+        if (reload) await page.reload();
+        await expect(page.getByTestId('progress-stats')).toContainText('Study sets1');
+        await expect(page.getByTestId('progress-stats')).toContainText(`Cards studied${cards}`);
+        await expect(page.getByTestId('sessions-table').locator('tbody tr')).toHaveText([new RegExp(title)]);
+      }
+    };
+
+    await seed(page, studiedSet('Old set', 4));
+    await page.goto('#/');
+    // The history is written last, so the deletes and the new sets have to be undone as well.
+    await page.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name === 'sessions') throw new DOMException('disk full', 'QuotaExceededError');
+        return put.apply(this, args);
+      };
+    });
+    await replaceEverything();
+    await expect(page.getByText('Import failed')).toBeVisible();
+    await expectLibrary('Old set', 4);
+
+    await replaceEverything();
+    await expect(page.getByText('Imported 1 study set')).toBeVisible();
+    await expectLibrary('New set', 3);
+    expect(errors).toEqual([]);
   });
 
   test('invalid import files show an error', async ({ page }, testInfo) => {

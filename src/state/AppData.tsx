@@ -248,11 +248,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const importData = useCallback(
     async (parsed: ParsedImport, mode: ImportMode) => {
-      if (mode === 'replace') {
-        await db.clear('sets');
-        await db.clear('progress');
-        await db.clear('sessions');
-      }
       const existingSetIds = new Set(mode === 'replace' ? [] : setsRef.current.map((s) => s.id));
       const existingCardIds = new Set(
         mode === 'replace' ? [] : setsRef.current.flatMap((s) => s.cards.map((c) => c.id)),
@@ -273,9 +268,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           progressToSave.push(...setProgress.map((p) => ({ ...p, setId: set.id })));
         }
       }
-      await db.putMany('sets', setsToSave);
-      await db.putMany('progress', progressToSave);
-      if (mode !== 'copy') await db.putMany('sessions', parsed.sessions);
+      // All in one step, so a failed import leaves the old data as it was.
+      await db.putAll(
+        { sets: setsToSave, progress: progressToSave, sessions: mode === 'copy' ? [] : parsed.sessions },
+        { clearFirst: mode === 'replace' },
+      );
       await load();
       return { sets: setsToSave.length };
     },

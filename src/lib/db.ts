@@ -20,6 +20,7 @@ interface StoreTypes {
   files: StoredFile;
 }
 export type StoreName = keyof StoreTypes;
+type Rows = { [K in StoreName]?: StoreTypes[K][] };
 
 const KEY_PATHS: { [K in StoreName]: keyof StoreTypes[K] & string } = {
   sets: 'id',
@@ -52,6 +53,8 @@ interface Backend {
   getAll<K extends StoreName>(store: K): Promise<StoreTypes[K][]>;
   get<K extends StoreName>(store: K, key: string): Promise<StoreTypes[K] | undefined>;
   putMany<K extends StoreName>(store: K, values: StoreTypes[K][]): Promise<void>;
+  /** Saves rows in several stores, emptying those stores first if asked. If any of it fails, nothing changes. */
+  putAll(rows: Rows, clearFirst: boolean): Promise<void>;
   deleteMany(store: StoreName, keys: string[]): Promise<void>;
   clear(store: StoreName): Promise<void>;
 }
@@ -69,6 +72,24 @@ class IdbBackend implements Backend {
     if (values.length === 0) return;
     const tx = this.db.transaction(store, 'readwrite');
     await Promise.all([...values.map((v) => tx.store.put(v)), tx.done]);
+  }
+  async putAll(rows: Rows, clearFirst: boolean) {
+    const names = Object.keys(rows) as StoreName[];
+    const tx = this.db.transaction(names, 'readwrite');
+    const steps: Promise<unknown>[] = [tx.done];
+    try {
+      for (const name of names) {
+        const store = tx.objectStore(name);
+        if (clearFirst) steps.push(store.clear());
+        for (const row of rows[name]!) steps.push(store.put(row));
+      }
+    } catch (err) {
+      // When put() itself throws, the browser would still carry out the steps before it.
+      tx.abort();
+      await Promise.allSettled(steps);
+      throw err;
+    }
+    await Promise.all(steps);
   }
   async deleteMany(store: StoreName, keys: string[]) {
     if (keys.length === 0) return;
@@ -101,6 +122,16 @@ class MemoryBackend implements Backend {
   async putMany<K extends StoreName>(store: K, values: StoreTypes[K][]) {
     const keyPath = KEY_PATHS[store] as keyof StoreTypes[K];
     for (const v of values) this.store(store).set(String(v[keyPath]), structuredClone(v));
+  }
+  async putAll(rows: Rows, clearFirst: boolean) {
+    // Fill copies and swap them in at the end, so an error changes nothing.
+    const next = new MemoryBackend();
+    next.stores = new Map(this.stores);
+    for (const name of Object.keys(rows) as StoreName[]) {
+      next.stores.set(name, new Map(clearFirst ? [] : this.store(name)));
+      await next.putMany(name, rows[name]!);
+    }
+    this.stores = next.stores;
   }
   async deleteMany(store: StoreName, keys: string[]) {
     for (const k of keys) this.store(store).delete(k);
@@ -171,6 +202,7 @@ export const db = {
   put: <K extends StoreName>(store: K, value: StoreTypes[K]) => run(`save ${store}`, (be) => be.putMany(store, [value])),
   putMany: <K extends StoreName>(store: K, values: StoreTypes[K][]) =>
     run(`save ${store}`, (be) => be.putMany(store, values)),
+  putAll: (rows: Rows, { clearFirst }: { clearFirst: boolean }) => run('save your data', (be) => be.putAll(rows, clearFirst)),
   delete: (store: StoreName, key: string) => run(`delete from ${store}`, (be) => be.deleteMany(store, [key])),
   deleteMany: (store: StoreName, keys: string[]) => run(`delete from ${store}`, (be) => be.deleteMany(store, keys)),
   clear: (store: StoreName) => run(`clear ${store}`, (be) => be.clear(store)),
