@@ -6,8 +6,10 @@ import { Spinner } from './components/ui/primitives';
 import { AppDataProvider } from './state/AppData';
 import { applyTheme, applyTransparency, usePrefs } from './lib/storage';
 import { DashboardPage } from './pages/DashboardPage';
+import StudyPage from './pages/StudyPage';
 
 // Route-level code splitting keeps the first load small; PDF.js is only fetched on the upload screens.
+// The study page and its flashcards are part of that first load, so the first card opens at once.
 const SetsPage = lazy(() => import('./pages/SetsPage'));
 const SetDetailPage = lazy(() => import('./pages/SetDetailPage'));
 const SetEditorPage = lazy(() => import('./pages/SetEditorPage'));
@@ -17,7 +19,6 @@ const ReviewDuePage = lazy(() => import('./pages/ReviewDuePage'));
 const ProgressPage = lazy(() => import('./pages/ProgressPage'));
 const StreakPage = lazy(() => import('./pages/StreakPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
-const StudyPage = lazy(() => import('./pages/StudyPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 function ThemeSync() {
