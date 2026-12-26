@@ -14,9 +14,14 @@ export function buildRounds(cards: StudyCard[], pairs: number, rng: Rng = Math.r
     const defs = new Set<string>();
     const leftover: StudyCard[] = [];
     for (const c of remaining) {
+      // Preparing the text is the slow part, so a full round skips it.
+      if (round.length >= pairs) {
+        leftover.push(c);
+        continue;
+      }
       const t = normalizeText(c.term);
       const d = normalizeText(c.definition);
-      if (round.length < pairs && !terms.has(t) && !defs.has(d)) {
+      if (!terms.has(t) && !defs.has(d)) {
         round.push(c);
         terms.add(t);
         defs.add(d);

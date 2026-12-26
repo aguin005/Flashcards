@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildRounds } from '../../src/lib/matching';
 import { normalizeText, seededRng } from '../../src/lib/utils';
-import { makeCards } from './helpers';
+import { countReads, makeCards } from './helpers';
 
 describe('matching rounds', () => {
   const cards = makeCards(Array.from({ length: 13 }, (_, i) => [`Term ${i}`, `Definition ${i}`] as [string, string]));
@@ -28,5 +28,10 @@ describe('matching rounds', () => {
         expect(new Set(defs).size).toBe(defs.length);
       }
     }
+  });
+
+  it('does about four times the work for four times the cards', () => {
+    const reads = (n: number) => countReads(n, (set) => buildRounds(set, 6, seededRng(1)));
+    expect(reads(400)).toBeLessThan(6 * reads(100));
   });
 });

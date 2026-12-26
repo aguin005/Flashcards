@@ -57,6 +57,8 @@ export function buildQuestion(
     if (normalizeText(promptFor(other, direction)) === promptKey) continue;
     seen.add(key);
     (other.setId === card.setId ? sameSet : otherSets).push({ text, cardId: other.id });
+    // Cards of the same set are used first, so the rest of the pool cannot change the options.
+    if (sameSet.length >= maxOptions - 1) break;
   }
 
   const distractors = [...sameSet, ...otherSets].slice(0, maxOptions - 1);
