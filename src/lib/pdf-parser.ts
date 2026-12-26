@@ -150,6 +150,7 @@ export async function parsePdf(data: ArrayBuffer, opts: ParseOptions = {}): Prom
   const doc = await openPdf(data, opts.password);
   const pages: ParsedPage[] = [];
   let charCount = 0;
+  let shownAt = 0;
   try {
     const total = doc.numPages;
     opts.onProgress?.(0, total);
@@ -163,7 +164,11 @@ export async function parsePdf(data: ArrayBuffer, opts: ParseOptions = {}): Prom
       charCount += chars;
       pages.push({ page: i, width: viewport.width, height: viewport.height, lines, charCount: chars });
       page.cleanup();
-      opts.onProgress?.(i, total);
+      // Every step draws the whole Upload page again, so show at most ten a second.
+      if (i === total || performance.now() - shownAt >= 100) {
+        shownAt = performance.now();
+        opts.onProgress?.(i, total);
+      }
     }
     return { pageCount: total, pages, charCount };
   } catch (err) {
