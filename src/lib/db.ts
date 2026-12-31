@@ -168,6 +168,10 @@ export function initDb(): Promise<{ persistent: boolean }> {
             // Another tab wants to upgrade; close so it can proceed.
             db.close();
           },
+          terminated() {
+            // The browser dropped the connection. Open a new one for the next save instead of failing until a reload.
+            initPromise = null;
+          },
         });
         backend = new IdbBackend(db);
         persistent = true;

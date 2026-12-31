@@ -289,6 +289,30 @@ test.describe('Small things in the library', () => {
     expect(await overflowingElements(page)).toEqual([]);
   });
 
+  test('Escape in the menu gives the focus back to its button', async ({ page }) => {
+    await seed(page, { sets: [makeSet('a', 'Animals', ANIMALS)] });
+    await page.goto('#/sets/a');
+    const button = page.getByRole('button', { name: 'More actions' });
+    await button.click();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('menuitem', { name: 'Duplicate' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(button).toBeFocused();
+  });
+
+  test('saving works again after the browser closed its storage', async ({ page, context }) => {
+    await seed(page, { sets: [makeSet('a', 'Animals', ANIMALS)] });
+    await page.goto('#/sets/a/edit');
+    await page.locator('#title').fill('Animals, kept');
+    const browser = await context.newCDPSession(page);
+    await browser.send('Storage.clearDataForOrigin', { origin: new URL(page.url()).origin, storageTypes: 'indexeddb' });
+    await page.getByTestId('save-editor').click();
+    await expect(page.getByRole('heading', { name: 'Animals, kept' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId('card-row')).toHaveCount(12);
+  });
+
   test('an action that cannot be saved says so', async ({ page }) => {
     await seed(page, { sets: [makeSet('a', 'Animals', ANIMALS)] });
     await page.goto('#/sets/a');
