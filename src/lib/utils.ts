@@ -42,6 +42,16 @@ export function normalizeText(s: string): string {
     .trim();
 }
 
+/** Tells terms apart. Unlike normalizeText it keeps accents and symbols: "si" and "sí", "C" and "C++", "≤" and "≥" differ. */
+export function termKey(s: string): string {
+  const plain = s
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s.,;:!?¿¡"'“”‘’()]+/g, ' ')
+    .trim();
+  return plain || s.trim();
+}
+
 export function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }

@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { ExtractedEntry, PdfImport } from '../types';
 import { getImport, openStoredPdf, saveImport } from '../lib/imports';
-import { cn, normalizeText, errorMessage, pluralize, uid } from '../lib/utils';
+import { cn, normalizeText, errorMessage, pluralize, termKey, uid } from '../lib/utils';
 import { useAppData } from '../state/AppData';
 import { Button, buttonClass } from '../components/ui/Button';
 import { Glass, GlassButton } from '../components/glass/Glass';
@@ -151,7 +151,7 @@ export default function ImportReviewPage() {
   const duplicateIds = useMemo(() => {
     const groups = new Map<string, string[]>();
     for (const e of entries) {
-      const k = normalizeText(e.term);
+      const k = termKey(e.term);
       if (!k) continue;
       groups.set(k, [...(groups.get(k) ?? []), e.id]);
     }
@@ -202,7 +202,7 @@ export default function ImportReviewPage() {
   const removeDuplicates = async () => {
     const groups = new Map<string, ExtractedEntry[]>();
     for (const e of entries) {
-      const k = normalizeText(e.term);
+      const k = termKey(e.term);
       if (k) groups.set(k, [...(groups.get(k) ?? []), e]);
     }
     const drop = new Set<string>();

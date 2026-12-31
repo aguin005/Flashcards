@@ -8,7 +8,7 @@ import type {
   ParsedPage,
   TextLine,
 } from '../types';
-import { normalizeText, uid } from './utils';
+import { normalizeText, termKey, uid } from './utils';
 
 /**
  * Rule-based vocabulary detection. Every definition comes from text in the
@@ -112,8 +112,17 @@ export function cleanDefinition(raw: string): string {
     .trim();
 }
 
-export function isPlausibleTerm(raw: string, maxWords = 8): boolean {
+const NUMBERED_LABEL =
+  /^(?:figure|fig|table|chapter|section|unit|lesson|page|step|part|question|exercise|problem|week|day|module)\s*[\dIVXivx.]+/i;
+const LINK = /^https?:|www\.|@/i;
+
+/**
+ * `inList` is for pasted text that is a plain list of pairs. There "teacher: profesor", "he - él",
+ * "水 - water" and "1945 - end of the war" are entries, although in running notes they would not be.
+ */
+export function isPlausibleTerm(raw: string, maxWords = 8, inList = false): boolean {
   const t = cleanTerm(raw);
+  if (inList && t && words(t).length <= 3) return !NUMBERED_LABEL.test(t) && !LINK.test(t);
   if (t.length < 2 || t.length > 80) return false;
   if (!/\p{L}/u.test(t)) return false;
   const w = words(t);
@@ -123,10 +132,8 @@ export function isPlausibleTerm(raw: string, maxWords = 8): boolean {
   if (/[!?]$/.test(raw.trim())) return false;
   const norm = normalizeText(t);
   if (LABEL_WORDS.has(norm)) return false;
-  if (/^(?:figure|fig|table|chapter|section|unit|lesson|page|step|part|question|exercise|problem|week|day|module)\s*[\dIVXivx.]+/i.test(t)) {
-    return false;
-  }
-  if (/^https?:|www\.|@/i.test(t)) return false;
+  if (NUMBERED_LABEL.test(t)) return false;
+  if (LINK.test(t)) return false;
   if (/^[\d\s.,:/-]+$/.test(t)) return false;
   const first = w[0].toLowerCase().replace(/[^a-z]/g, '');
   if (PRONOUN_STARTS.has(first)) return false;
@@ -173,7 +180,7 @@ const DELIMITERS: { re: RegExp; kind: DelimitedMatch['kind'] }[] = [
  * Find the earliest term/definition delimiter on a line whose left side looks
  * like a term (or a "Key terms:" style label).
  */
-export function parseDelimited(text: string): DelimitedMatch | null {
+export function parseDelimited(text: string, inList = false): DelimitedMatch | null {
   const pos = text.match(POS_RE);
   if (pos && isPlausibleTerm(pos[1])) return { term: pos[1], definition: pos[2], kind: 'pos' };
   const matches: DelimitedMatch[] = [];
@@ -183,7 +190,7 @@ export function parseDelimited(text: string): DelimitedMatch | null {
   }
   matches.sort((a, b) => a.term.length - b.term.length);
   return (
-    matches.find((m) => isPlausibleTerm(m.term) || TERM_LIST_LABELS.has(normalizeText(cleanTerm(m.term)))) ?? null
+    matches.find((m) => isPlausibleTerm(m.term, 8, inList) || TERM_LIST_LABELS.has(normalizeText(cleanTerm(m.term)))) ?? null
   );
 }
 
@@ -274,7 +281,10 @@ function median(values: number[]): number {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-export function extractVocabulary(rawPages: ParsedPage[], opts: { ocr?: boolean } = {}): ExtractionResult {
+export function extractVocabulary(
+  rawPages: ParsedPage[],
+  { ocr, inList = false }: { ocr?: boolean; inList?: boolean } = {},
+): ExtractionResult {
   const { pages, removed } = removeHeadersAndFooters(rawPages);
   const lines = pages.flatMap((p) => p.lines);
 
@@ -412,7 +422,7 @@ export function extractVocabulary(rawPages: ParsedPage[], opts: { ocr?: boolean 
       lastPart &&
       !endsSentence(lastPart) &&
       startsLowercase(text) &&
-      (wrapped(current.last) || !parseDelimited(text))
+      (wrapped(current.last) || !parseDelimited(text, inList))
     ) {
       (current.mode === 'example' ? current.exampleParts : current.defParts).push(text);
       current.last = line;
@@ -431,7 +441,7 @@ export function extractVocabulary(rawPages: ParsedPage[], opts: { ocr?: boolean 
         closeDraft();
         continue;
       }
-      const leftOk = isPlausibleTerm(left, 6) && !(/\.$/.test(left.trim()) && left.trim().length > 5);
+      const leftOk = isPlausibleTerm(left, 6, inList) && !(/\.$/.test(left.trim()) && left.trim().length > 5);
       if (leftOk && words(right).length >= 1 && !parseDelimited(left)?.definition) {
         const flags: EntryFlag[] = words(right).length < 2 ? ['short-definition'] : [];
         startDraft(line, left, right, 'table', 'high', flags, line.cells[1].x);
@@ -440,12 +450,12 @@ export function extractVocabulary(rawPages: ParsedPage[], opts: { ocr?: boolean 
     }
 
     // 4. Delimited "Term: definition" style line.
-    const delim = parseDelimited(text);
+    const delim = parseDelimited(text, inList);
     if (delim) {
       const termNorm = normalizeText(cleanTerm(delim.term));
       if (TERM_LIST_LABELS.has(termNorm)) {
         const items = splitTermList(delim.definition);
-        if (items.length > 0) {
+        if (items.length > (inList ? 1 : 0)) {
           closeDraft();
           flushProse();
           for (const t of items) {
@@ -475,6 +485,8 @@ export function extractVocabulary(rawPages: ParsedPage[], opts: { ocr?: boolean 
           confidence = 'medium';
         }
         if (defWords === 1) flags.push('short-definition');
+        // "Date: October 3" can still be a label.
+        if (inList && LABEL_WORDS.has(termNorm)) confidence = 'medium';
         // A spaced hyphen inside ordinary prose is weaker evidence than a colon.
         if (delim.kind === 'dash' && !bulleted && termWords > 3 && startsLowercase(delim.term)) confidence = 'medium';
         startDraft(line, delim.term, delim.definition, 'delimiter', confidence, flags);
@@ -485,7 +497,7 @@ export function extractVocabulary(rawPages: ParsedPage[], opts: { ocr?: boolean 
     // 5. A term alone on its line, followed by its definition (glossaries, indented definitions).
     if (next && !bulleted && isPlausibleTerm(text, 6) && !/[.,;]$/.test(text) && words(text).length <= 6) {
       const nextBody = stripBullet(next.text).text.trim();
-      const nextIsEntry = parseDelimited(nextBody) !== null;
+      const nextIsEntry = parseDelimited(nextBody, inList) !== null;
       const nextGapOk = next.page === line.page && isNormalGap(line, next);
       const indented = next.x > line.x + Math.max(line.fontSize, 8) * 0.8;
       if (nextGapOk && !nextIsEntry && words(nextBody).length >= 3 && next.cells.length < 2) {
@@ -538,7 +550,7 @@ export function extractVocabulary(rawPages: ParsedPage[], opts: { ocr?: boolean 
     page: p.page,
     text: p.lines.map((l) => l.cells.map((c) => c.text).join('    ')).join('\n'),
   }));
-  const { entries: deduped, duplicatesRemoved } = finishEntries(ordered, pageTexts, opts);
+  const { entries: deduped, duplicatesRemoved } = finishEntries(ordered, pageTexts, { ocr });
 
   return {
     entries: deduped,
@@ -686,11 +698,11 @@ export function dedupeEntries(entries: ExtractedEntry[]): { entries: ExtractedEn
   const byTerm = new Map<string, ExtractedEntry[]>();
   let removed = 0;
   for (const e of entries) {
-    const key = normalizeText(e.term);
+    const key = termKey(e.term);
     if (!key) continue;
     const group = byTerm.get(key) ?? [];
-    const defKey = normalizeText(e.definition);
-    const exact = group.find((g) => normalizeText(g.definition) === defKey);
+    const defKey = termKey(e.definition);
+    const exact = group.find((g) => termKey(g.definition) === defKey);
     if (exact) {
       removed++;
       continue;
@@ -763,11 +775,39 @@ export function fillMissingDefinitions(entries: ExtractedEntry[], pages: PageTex
 
 // ---------- Plain text (paste) ----------
 
+/** A line that reads as one pair: something short, a separator, and more text. */
+const PAIR_LINE = /^.{1,90}?(?::\s|\s(?:-{1,2}|–|—|=|->|→|=>|⇒)\s|\t)\s*\S/;
+
+/** Rows copied from a spreadsheet, when every line is one. The columns say what is a term, so nothing has to be guessed. */
+function readRows(rows: string[]): ExtractedEntry[] | null {
+  if (rows.length === 0 || !rows.every((row) => row.trimStart().includes('\t'))) return null;
+  const pairs = rows.map((row) => {
+    const [term, ...rest] = row.split('\t').map((cell) => cell.replace(/\s+/g, ' ').trim());
+    return { term, definition: rest.filter(Boolean).join(' ') };
+  });
+  const [first] = pairs;
+  if (HEADER_ROW_LEFT.has(normalizeText(first.term)) && HEADER_ROW_RIGHT.test(normalizeText(first.definition))) pairs.shift();
+  return pairs.map(({ term, definition }) => ({
+    id: uid('e'),
+    term,
+    definition,
+    example: '',
+    page: 1,
+    selected: false,
+    confidence: 'high',
+    flags: words(definition).length === 1 ? ['short-definition'] : [],
+    method: 'table',
+  }));
+}
+
 /** Run the same detection on pasted text. Tabs become table columns; blank lines become paragraph breaks. */
 export function extractPlainText(text: string): ExtractionResult {
+  const rawLines = text.replace(/\r\n?/g, '\n').split('\n');
+  const filled = rawLines.filter((raw) => raw.trim());
+  const inList = filled.length > 1 && filled.filter((raw) => PAIR_LINE.test(raw.trim())).length >= filled.length * 0.8;
   const lines: TextLine[] = [];
   let y = 10_000;
-  for (const raw of text.replace(/\r\n?/g, '\n').split('\n')) {
+  for (const raw of rawLines) {
     if (!raw.trim()) {
       y -= 30;
       continue;
@@ -783,7 +823,13 @@ export function extractPlainText(text: string): ExtractionResult {
     lines.push({ text: cells.map((c) => c.text).join(' '), cells, x, endX: 0, y, fontSize: 12, page: 1 });
     y -= 14;
   }
-  const result = extractVocabulary([{ page: 1, width: 0, height: 0, lines, charCount: text.length }]);
+  const result = extractVocabulary([{ page: 1, width: 0, height: 0, lines, charCount: text.length }], { inList });
+  const rows = readRows(filled);
+  if (rows) {
+    const { entries, duplicatesRemoved } = finishEntries(rows, result.pages);
+    const flagged = entries.filter((e) => e.flags.length > 0).length;
+    Object.assign(result, { entries, stats: { ...result.stats, duplicatesRemoved, entries: entries.length, flagged } });
+  }
   // Pasted text has no pages: drop the page number and keep the text exactly as pasted.
   return { ...result, entries: result.entries.map((e) => ({ ...e, page: null })), pages: [{ page: 1, text }] };
 }

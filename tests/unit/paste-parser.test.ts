@@ -14,6 +14,43 @@ describe('paste parser', () => {
     expect(stats.entries).toBe(3);
   });
 
+  it('auto-detect keeps every word of a plain list, also labels, short words, numbers and symbols', () => {
+    const list: [string, string][] = [
+      ['teacher', 'profesor'],
+      ['dog', 'perro'],
+      ['class', 'clase'],
+      ['he', 'él'],
+      ['look at', 'mirar'],
+      ['水', 'water'],
+      ['1945', 'end of the war'],
+      ['≤', 'less than or equal to'],
+    ];
+    for (const separator of ['\t', ': ', ' - ', ' = ']) {
+      const { entries } = parsePastedText(list.map((pair) => pair.join(separator)).join('\r\n'), { format: 'auto' });
+      expect(entries.map((e) => [e.term, e.definition])).toEqual(list);
+      expect(entries.every((e) => e.selected)).toBe(true);
+    }
+    // Columns say what is a term, so nothing is trimmed off or left out.
+    expect(pairs('un-\tnot\nWhat is the powerhouse of the cell called?\tthe mitochondria\n-ar\tverb ending', 'auto')).toEqual([
+      ['un-', 'not', ''],
+      ['What is the powerhouse of the cell called?', 'the mitochondria', ''],
+      ['-ar', 'verb ending', ''],
+    ]);
+  });
+
+  it('auto-detect still skips labels in running notes', () => {
+    const notes = 'Note: read this again\nCells are small.\nThey divide often and grow.\nOsmosis: diffusion of water.';
+    expect(pairs(notes, 'auto')).toEqual([['Osmosis', 'diffusion of water.', '']]);
+  });
+
+  it('keeps terms apart that differ only in an accent or a symbol', () => {
+    const list = 'si\tif\nsí\tyes\nC\ta language\nC++\ta language\nC#\ta language\n≤\tat most\n≥\tat least\nかき\toyster\nかぎ\tkey';
+    const { entries, stats } = parsePastedText(list, { format: 'tab' });
+    expect(entries.map((e) => e.term)).toEqual(['si', 'sí', 'C', 'C++', 'C#', '≤', '≥', 'かき', 'かぎ']);
+    expect(entries.every((e) => e.selected && e.flags.length === 0)).toBe(true);
+    expect(stats.duplicatesRemoved).toBe(0);
+  });
+
   it('does not merge a following line into a table row unless it lines up with the definition column', () => {
     const { entries } = parsePastedText('ATP\tenergy currency of the cell\nvacuole', { format: 'auto' });
     expect(entries.map((e) => [e.term, e.definition])).toEqual([['ATP', 'energy currency of the cell']]);
