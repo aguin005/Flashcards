@@ -48,8 +48,18 @@ export default function ImportReviewPage() {
 
   const [record, setRecord] = useState<PdfImport | null | undefined>(undefined);
   const [entries, setEntries] = useState<ExtractedEntry[]>([]);
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  const [query, changeQuery] = useState('');
+  const [filter, changeFilter] = useState<Filter>('all');
+  // Rows being typed in stay in the list until the search or filter changes, even when they stop matching it.
+  const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
+  const setQuery = (next: string) => {
+    changeQuery(next);
+    setHeld(new Set());
+  };
+  const setFilter = (next: Filter) => {
+    changeFilter(next);
+    setHeld(new Set());
+  };
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
@@ -129,6 +139,7 @@ export default function ImportReviewPage() {
   const update = useCallback((id: string, patch: Partial<ExtractedEntry>) => {
     dirty.current = true;
     setValidation(null);
+    if (!('selected' in patch)) setHeld((ids) => (ids.has(id) ? ids : new Set(ids).add(id)));
     setEntries((list) => list.map((e) => (e.id === id ? { ...e, ...patch } : e)));
   }, []);
 
@@ -150,6 +161,7 @@ export default function ImportReviewPage() {
   const visible = useMemo(() => {
     const q = normalizeText(query);
     return entries.filter((e) => {
+      if (held.has(e.id)) return true;
       if (filter === 'selected' && !e.selected) return false;
       if (filter === 'review' && !needsReview(e)) return false;
       if (filter === 'duplicates' && !duplicateIds.has(e.id)) return false;
@@ -157,7 +169,7 @@ export default function ImportReviewPage() {
       if (q && !normalizeText(`${e.term} ${e.definition} ${e.example}`).includes(q)) return false;
       return true;
     });
-  }, [entries, filter, query, duplicateIds]);
+  }, [entries, filter, query, held, duplicateIds]);
 
   const selected = entries.filter((e) => e.selected);
   const reviewCount = entries.filter(needsReview).length;
