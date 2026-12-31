@@ -135,4 +135,42 @@ test.describe('Study streaks', () => {
     await expect(page.getByTestId('win-back')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+
+  test('a round left open overnight counts for both days', async ({ page, context }) => {
+    const setId = await seedSet(page, 'Spanish', SPANISH);
+    await page.goto(`#/study/flashcards?set=${setId}`);
+    await page.getByRole('button', { name: 'Know it' }).click();
+    await context.clock.setSystemTime(new Date(2026, 11, 11, 8, 0));
+    await page.getByRole('button', { name: 'Know it' }).click();
+    await expect(page.getByTestId('flashcard-progress')).toHaveText('3 of 4');
+
+    await page.goto('#/');
+    await expect(page.getByTestId('streak-count')).toHaveText('2');
+    await expect(page.getByTestId('streak-card')).toContainText('Done today');
+    await expect(page.getByText('1 of 4 cards')).toBeVisible();
+  });
+
+  test('Home and Progress move on to the new day while they stay open', async ({ page, context }) => {
+    const setId = await seedSet(page, 'Spanish', SPANISH);
+    await studyRound(page, setId);
+    const nextMorning = () => context.clock.setSystemTime(new Date(2026, 11, 11, 16, 0));
+    const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+    await page.goto('#/');
+    await expect(page.getByText('4 of 4 cards')).toBeVisible();
+    await expect(page.getByTestId('review-due-card')).toContainText('All caught up');
+    await nextMorning();
+    await comeBack();
+    await expect(page.getByText('0 of 4 cards')).toBeVisible();
+    await expect(page.getByText('Friday, December 11')).toBeVisible();
+    await expect(page.getByTestId('review-due-card')).toContainText('4cards due now');
+
+    await context.clock.setSystemTime(NOW);
+    await page.goto('#/progress');
+    const chart = page.getByTestId('activity-chart');
+    await expect(chart.getByRole('img').last()).toHaveAccessibleName(/^Thu, Dec 10: 4 cards/);
+    await nextMorning();
+    await comeBack();
+    await expect(chart.getByRole('img').last()).toHaveAccessibleName(/^Fri, Dec 11: 0 cards/);
+  });
 });

@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ChartColumn, Flame } from 'lucide-react';
 import { useAppData } from '../state/AppData';
 import { useStreak } from '../features/streak/useStreak';
+import { useNow } from '../hooks/useNow';
 import {
   activityByDay,
   cardsStudiedCount,
@@ -30,16 +31,17 @@ const MODE_LABELS: Record<StudyMode, string> = {
 export default function ProgressPage() {
   const { sets, progress, sessions } = useAppData();
   const { dailyGoal } = usePrefs();
+  const now = useNow(60_000, useLocation().key);
   const [range, setRange] = useState<'7' | '30'>('7');
   const [view, setView] = useState<'chart' | 'table'>('chart');
 
   const totalCards = sets.reduce((n, s) => n + s.cards.length, 0);
   const counts = useMemo(() => masteryCounts(sets, progress), [sets, progress]);
   const studied = useMemo(() => cardsStudiedCount(sets, progress), [sets, progress]);
-  const due = useMemo(() => dueCards(sets, progress).length, [sets, progress]);
+  const due = useMemo(() => dueCards(sets, progress, now).length, [sets, progress, now]);
   const accuracy = useMemo(() => overallAccuracy(progress), [progress]);
   const streak = useStreak();
-  const activity = useMemo(() => activityByDay(sessions, Number(range)), [sessions, range]);
+  const activity = useMemo(() => activityByDay(sessions, Number(range), now), [sessions, range, now]);
   const missed = useMemo(() => mostMissed(sets, progress, 10), [sets, progress]);
   const setTitles = useMemo(() => new Map(sets.map((s) => [s.id, s.title])), [sets]);
   const recent = useMemo(

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   CalendarClock,
@@ -23,6 +23,7 @@ import {
   recentlyStudiedSets,
   upcomingReviews,
 } from '../lib/stats';
+import { useNow } from '../hooks/useNow';
 import { usePrefs } from '../lib/storage';
 import { formatRelative } from '../lib/utils';
 import { buttonClass } from '../components/ui/Button';
@@ -36,8 +37,8 @@ function overdueLine(due: number, overdue: number): string {
   return `${overdue} ${overdue === 1 ? 'is' : 'are'} overdue.`;
 }
 
-function greeting(): string {
-  const h = new Date().getHours();
+function greeting(now: number): string {
+  const h = new Date(now).getHours();
   if (h < 12) return 'Good morning';
   if (h < 18) return 'Good afternoon';
   return 'Good evening';
@@ -98,11 +99,13 @@ function Welcome() {
 export function DashboardPage() {
   const { sets, progress, sessions } = useAppData();
   const { dailyGoal } = usePrefs();
+  // The clock moves on while Home stays open, so today's count and the due cards never show yesterday's.
+  const now = useNow(60_000, useLocation().key);
 
-  const due = useMemo(() => dueCards(sets, progress), [sets, progress]);
-  const overdue = useMemo(() => overdueCount(due, progress), [due, progress]);
-  const upcoming = useMemo(() => upcomingReviews(sets, progress), [sets, progress]);
-  const today = useMemo(() => answersOnDay(sessions), [sessions]);
+  const due = useMemo(() => dueCards(sets, progress, now), [sets, progress, now]);
+  const overdue = useMemo(() => overdueCount(due, progress, now), [due, progress, now]);
+  const upcoming = useMemo(() => upcomingReviews(sets, progress, now), [sets, progress, now]);
+  const today = useMemo(() => answersOnDay(sessions, now), [sessions, now]);
   const recent = useMemo(() => recentlyStudiedSets(sets, progress, 3), [sets, progress]);
   const lastStudied = useMemo(() => lastStudiedBySet(progress), [progress]);
   const counts = useMemo(() => masteryCounts(sets, progress), [sets, progress]);
@@ -122,9 +125,9 @@ export function DashboardPage() {
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+            {new Date(now).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
           </p>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl dark:text-white">{greeting()}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl dark:text-white">{greeting(now)}</h1>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Link to="/sets/new" className={buttonClass('secondary')}>
@@ -164,7 +167,7 @@ export function DashboardPage() {
                     <CalendarCheck className="size-5 text-success-600" aria-hidden /> All caught up
                   </p>
                   <p className="text-sm text-slate-500 dark:text-slate-400">
-                    {upcoming.nextAt ? `Next review ${formatRelative(upcoming.nextAt)}` : 'Study a set to schedule reviews.'}
+                    {upcoming.nextAt ? `Next review ${formatRelative(upcoming.nextAt, now)}` : 'Study a set to schedule reviews.'}
                     {upcoming.tomorrow > 0 && ` · ${upcoming.tomorrow} due tomorrow`}
                   </p>
                 </>
