@@ -105,7 +105,7 @@ export function WeekStrip({ streak, today, animateToday }: { streak: StreakState
               aria-label={`${weekdayName(date)}, ${DOT_LABEL[status]}`}
               data-status={status}
               className={cn(
-                'flex size-9 items-center justify-center rounded-full',
+                'flex aspect-square w-full max-w-9 items-center justify-center rounded-full',
                 status === 'studied' && 'bg-streak-500 text-white',
                 status === 'frozen' && 'bg-info-500 text-white',
                 status === 'restored' && 'bg-brand-600 text-white',

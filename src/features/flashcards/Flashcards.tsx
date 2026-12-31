@@ -16,12 +16,16 @@ import type { StudyCard } from '../../types';
 import { useAppData } from '../../state/AppData';
 import { useStudySession } from '../../hooks/useStudySession';
 import { readJSON, removeKey, setPrefs, usePrefs, writeJSON } from '../../lib/storage';
-import { cn, pluralize, shuffle as shuffleArray } from '../../lib/utils';
+import { clamp, cn, pluralize, shuffle as shuffleArray } from '../../lib/utils';
+import { reducedMotion, spring, springEase, type Spring } from '../../lib/motion';
 import { Button, buttonClass } from '../../components/ui/Button';
-import { Kbd, Panel, ProgressBar, Segmented, Switch } from '../../components/ui/primitives';
+import { Kbd, Panel, ProgressBar, Roll, Segmented, Switch } from '../../components/ui/primitives';
 import { StarButton } from '../../components/study-ui';
 import { toggleFullscreen } from '../../components/layout/FocusLayout';
 import { StreakCelebration } from '../streak/StreakCelebration';
+
+/** The next card grows to full size as the one on top is dragged away. */
+const pileScale = (x: number) => 0.94 + 0.06 * Math.min(1, Math.abs(x) / 220);
 
 interface FlashState {
   /** Card ids in this round, in study order. */
@@ -45,6 +49,150 @@ function textSize(text: string): string {
 function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   return Boolean(el?.closest('input, textarea, select, [contenteditable="true"]'));
+}
+
+const CARD_CLASS =
+  'flex flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-10 dark:border-slate-800 dark:bg-slate-900';
+
+/** One side of a card. Without onStar it is a picture of the card: the one below, or one on its way out. */
+function Face({
+  card,
+  side,
+  front,
+  starred,
+  isReview,
+  onStar,
+}: {
+  card: StudyCard;
+  side: 'front' | 'back';
+  front: 'term' | 'definition';
+  starred: boolean;
+  isReview: boolean;
+  onStar?: () => void;
+}) {
+  const isTerm = (side === 'front') === (front === 'term');
+  const text = isTerm ? card.term : card.definition;
+  return (
+    <>
+      <div className="flex items-start justify-between">
+        <span className="card-side text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase">{isTerm ? 'Term' : 'Definition'}</span>
+        {onStar ? (
+          <StarButton starred={starred} label={card.term} onToggle={onStar} className="-mt-2 -mr-2" />
+        ) : (
+          <span className={cn('-mt-2 -mr-2 inline-flex size-11 items-center justify-center sm:size-9', starred ? 'text-warning-500' : 'text-slate-500 dark:text-slate-400')}>
+            <Star className={cn('size-5', starred && 'fill-current')} />
+          </span>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
+        <p
+          dir="auto"
+          className={cn('max-w-full font-medium break-words whitespace-pre-line text-slate-900 dark:text-white', textSize(text))}
+          data-testid={onStar && `flashcard-${side}`}
+        >
+          {text}
+        </p>
+        {side === 'back' && front === 'term' && card.example && (
+          <p className="mt-4 max-w-xl text-sm text-slate-500 italic dark:text-slate-400">{card.example}</p>
+        )}
+      </div>
+      <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <span className="truncate">{isReview ? card.setTitle : ''}</span>
+        {side === 'back' && card.sourcePage ? (
+          <span>Page {card.sourcePage}</span>
+        ) : side === 'front' ? (
+          <span>
+            <span className="pointer-coarse:hidden">Click or press Space to flip</span>
+            <span className="hidden pointer-coarse:inline">Tap to flip</span>
+          </span>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+/** What a dragged card says, and the edge in the same color. Both follow the drag through --yes and --no. */
+function Verdict() {
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-0 z-10">
+      <span className="card-yes absolute inset-0 rounded-3xl border-2 border-success-400 dark:border-success-600" />
+      <span className="card-no absolute inset-0 rounded-3xl border-2 border-warning-400 dark:border-warning-600" />
+      <span className="card-yes absolute top-4 left-4 rounded-full bg-success-700 px-3 py-1 text-sm font-semibold text-white shadow">Know it</span>
+      <span className="card-no absolute top-4 right-4 rounded-full bg-warning-700 px-3 py-1 text-sm font-semibold text-white shadow">Still learning</span>
+    </span>
+  );
+}
+
+/** Where the cards start; from then on place() moves them. */
+const CARD_STYLE = { transform: 'translateX(0px) rotate(0deg)' };
+const PILE_STYLE = { transform: 'scale(0.94)' };
+
+/** The card's lean while it is dragged. */
+const lean = (x: number) => clamp(x / 25, -12, 12);
+
+/** A card that has been answered or skipped, on its way off the screen. The next one is already in use. */
+interface Leaving {
+  key: number;
+  card: StudyCard;
+  flipped: boolean;
+  /** Where the card was on the screen, because the page may scroll to the top under it. */
+  box: { left: number; top: number; width: number; height: number };
+  /** How far it had been dragged, and how fast it was going (px per ms). */
+  x: number;
+  speed: number;
+  /** -1 left, 1 right, 0 stays where it is while the previous card comes back over it. */
+  dir: -1 | 0 | 1;
+  verdict: 'yes' | 'no' | null;
+}
+
+const RETURN_MS = 420;
+
+function LeavingCard({
+  leaving: { card, flipped, box, x, speed, dir, verdict },
+  onGone,
+  ...face
+}: {
+  leaving: Leaving;
+  onGone: () => void;
+  front: 'term' | 'definition';
+  starred: boolean;
+  isReview: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    // It keeps the finger's speed: the curve starts at the slope the drag had when it was let go.
+    const target = dir > 0 ? window.innerWidth - box.left + 60 : -(box.left + box.width + 60);
+    const way = Math.max(1, Math.abs(target - x));
+    const ms = dir ? clamp(way / Math.max(speed, 1.4), 200, 400) : RETURN_MS;
+    const slope = Math.min(1.6, (speed * ms) / way);
+    const to = dir ? `translateX(${target}px) rotate(${dir * 14}deg)` : 'none';
+    const flight = el.animate([{ transform: `translateX(${x}px) rotate(${lean(x)}deg)` }, { transform: to }], {
+      duration: ms,
+      easing: `cubic-bezier(0.3, ${(0.12 + 0.3 * slope).toFixed(3)}, 0.7, 0.9)`,
+      fill: 'forwards',
+    });
+    flight.onfinish = onGone;
+    return () => {
+      flight.onfinish = null;
+      flight.cancel();
+    };
+    // Set off once, with what it was given.
+  }, []);
+  return (
+    <div
+      ref={ref}
+      aria-hidden
+      data-leaving
+      className={cn('pointer-events-none fixed', dir ? 'z-10' : 'z-0')}
+      style={{ ...box, ['--yes' as string]: verdict === 'yes' ? 1 : 0, ['--no' as string]: verdict === 'no' ? 1 : 0 }}
+    >
+      <div className={cn(CARD_CLASS, 'h-full overflow-hidden')}>
+        <Face card={card} side={flipped ? 'back' : 'front'} {...face} />
+      </div>
+      <Verdict />
+    </div>
+  );
 }
 
 export default function Flashcards({ cards, setIds, isReview, persistKey, backTo }: StudyModeProps) {
@@ -116,11 +264,42 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
 
   const cardRef = useRef<HTMLDivElement>(null);
 
-  // Swipe gestures: drag right for "Know it", left for "Still learning"; a tap flips.
-  const [dragX, setDragX] = useState(0);
-  const [flyOut, setFlyOut] = useState<'left' | 'right' | null>(null);
-  const gesture = useRef<{ id: number; x: number; y: number; dx: number; axis: 'x' | 'y' | null } | null>(null);
+  // Swipe gestures: drag right for "Know it", left for "Still learning"; a tap flips. The drag moves the
+  // card directly, without a React render per movement, so it stays under the finger.
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const nextRef = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef(0);
+  const settle = useRef<Spring | null>(null);
+  const gesture = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    /** Where the card was when it was taken hold of; not 0 if it was caught on its way back. */
+    base: number;
+    axis: 'x' | 'y' | null;
+    trail: { t: number; x: number }[];
+    /** A second finger touched the card, so this is no flick. */
+    second: boolean;
+  } | null>(null);
   const suppressClick = useRef(false);
+  /** Until when buttons and keys wait after a swipe, so one swipe cannot answer two cards. */
+  const swipedUntil = useRef(0);
+  const [leaving, setLeaving] = useState<Leaving[]>([]);
+  const leavingKey = useRef(0);
+  /** How the card that is about to show gets there: from the pile below (its size), or back from a side. */
+  const arrival = useRef<{ from: 'pile'; scale: number } | { from: 'side'; dir: -1 | 1 } | null>(null);
+
+  const place = (x: number) => {
+    drag.current = x;
+    const scene = sceneRef.current;
+    if (!scene) return;
+    scene.style.transform = `translateX(${x}px) rotate(${lean(x)}deg)`;
+    scene.style.setProperty('--yes', String(clamp(x / 90, 0, 1)));
+    scene.style.setProperty('--no', String(clamp(-x / 90, 0, 1)));
+    if (nextRef.current) nextRef.current.style.transform = `scale(${pileScale(x)})`;
+  };
+  useEffect(() => () => void settle.current?.stop(), []);
 
   useEffect(() => {
     if (persistKey && state.index > 0 && !state.finished) setResumed(true);
@@ -142,10 +321,46 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
     if (!cardRef.current || cardRef.current.getBoundingClientRect().top < 0) window.scrollTo(0, 0);
   }, [current?.id, state.finished]);
 
-  // While a swiped card flies out it still has to be marked, so other buttons and keys wait for it.
+  /** Sends the card that shows now off the screen. The next one is live at once, so nobody waits for it. */
+  const send = useCallback(
+    (dir: -1 | 0 | 1, verdict: Leaving['verdict'], speed = 0) => {
+      settle.current?.stop();
+      const x = drag.current;
+      drag.current = 0;
+      setDragging(false);
+      const el = cardRef.current;
+      if (!current || !el || reducedMotion()) return;
+      const r = el.getBoundingClientRect(); // its middle, because a pressed card is a little smaller
+      const [width, height] = [el.offsetWidth, el.offsetHeight];
+      const box = { left: r.left + (r.width - width) / 2, top: r.top + (r.height - height) / 2, width, height };
+      const key = ++leavingKey.current;
+      setLeaving((list) => [...list, { key, card: current, flipped, box, x, speed, dir, verdict }]);
+      arrival.current = { from: 'pile', scale: pileScale(x) };
+    },
+    [current, flipped],
+  );
+
+  // The card that just came to the top grows out of the pile, or slides back from the side it left to.
+  useLayoutEffect(() => {
+    const how = arrival.current;
+    arrival.current = null;
+    if (!how || !sceneRef.current) return;
+    const from = how.from === 'pile' ? `scale(${how.scale})` : `translateX(${how.dir * window.innerWidth}px) rotate(${how.dir * 10}deg)`;
+    sceneRef.current.animate([{ transform: from }, { transform: 'none' }], {
+      duration: how.from === 'pile' ? 350 : RETURN_MS,
+      easing: springEase(),
+    });
+  }, [current?.id]);
+
   const go = useCallback(
-    (delta: number) => {
-      if (flyOut) return;
+    (delta: 1 | -1) => {
+      if (performance.now() < swipedUntil.current || state.index + delta < 0) return;
+      if (delta > 0) send(-1, null);
+      else {
+        send(0, null);
+        const id = state.order[state.index - 1];
+        if (arrival.current) arrival.current = { from: 'side', dir: state.known.includes(id) ? 1 : -1 };
+      }
       setFlipped(false);
       setState((s) => {
         const next = s.index + delta;
@@ -154,12 +369,13 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
         return { ...s, index: next };
       });
     },
-    [flyOut],
+    [send, state.index, state.order, state.known],
   );
 
   const mark = useCallback(
-    (know: boolean) => {
-      if (!current || flyOut) return;
+    (know: boolean, speed = 0) => {
+      if (!current || performance.now() < swipedUntil.current) return;
+      send(know ? 1 : -1, know ? 'yes' : 'no', speed);
       record(current, know);
       setFlipped(false);
       setState((s) => {
@@ -170,20 +386,32 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
         return { ...s, known, learning, index: Math.min(next, s.order.length - 1), finished: next >= s.order.length };
       });
     },
-    [current, record, flyOut],
+    [current, record, send],
   );
 
-  const commitSwipe = (dir: 'left' | 'right') => {
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setFlyOut(dir);
-    window.setTimeout(
-      () => {
-        mark(dir === 'right');
-        setFlyOut(null);
-        setDragX(0);
-      },
-      reduceMotion ? 0 : 180,
-    );
+  /** Lets go of the card: a long or quick swipe answers it, anything else springs back. */
+  const release = (cancelled: boolean, raw = 0) => {
+    const g = gesture.current;
+    gesture.current = null;
+    if (!g || g.axis !== 'x') return;
+    suppressClick.current = true;
+    const now = performance.now();
+    const trail = g.trail.filter((p) => now - p.t < 90);
+    const speed = trail.length > 1 && !g.second ? (trail[trail.length - 1].x - trail[0].x) / Math.max(8, now - trail[0].t) : 0;
+    const x = drag.current;
+    const ahead = x + speed * 160; // where it is heading
+    const threshold = Math.min(110, (cardRef.current?.clientWidth ?? 440) * 0.25);
+    if (!cancelled && Math.abs(raw) >= 36 && Math.abs(ahead) > threshold && ahead * x > 0) {
+      mark(x > 0, Math.abs(speed));
+      if (!reducedMotion()) swipedUntil.current = now + 180;
+      return;
+    }
+    const rest = () => setDragging(false);
+    if (!reducedMotion()) settle.current = spring(x, 0, speed, place, rest);
+    else {
+      place(0);
+      rest();
+    }
   };
 
   const studyLearningAgain = () => {
@@ -250,11 +478,23 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
     return () => window.removeEventListener('keydown', onKey);
   }, [go, mark, current, toggleStar, state.finished]);
 
+  const leavingCards = leaving.map((l) => (
+    <LeavingCard
+      key={l.key}
+      leaving={l}
+      onGone={() => setLeaving((list) => list.filter((x) => x.key !== l.key))}
+      front={front}
+      starred={starredIds.has(l.card.id)}
+      isReview={isReview}
+    />
+  ));
+
   if (state.finished || !current) {
     const learningCount = state.learning.length;
     const knownCount = state.known.length;
     const skipped = Math.max(0, total - knownCount - learningCount);
     return (
+      <>
       <Panel className="animate-pop p-6 text-center sm:p-10" data-testid="flashcards-summary">
         <StreakCelebration />
         <h2 className="text-2xl font-semibold text-slate-900 dark:text-white">
@@ -302,15 +542,17 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
           </Link>
         </div>
       </Panel>
+      {leavingCards}
+      </>
     );
   }
 
-  const frontText = front === 'term' ? current.term : current.definition;
-  const backText = front === 'term' ? current.definition : current.term;
+  const next = byId.get(state.order[state.index + 1]);
   const starred = starredIds.has(current.id);
   const marked = state.known.includes(current.id) ? 'known' : state.learning.includes(current.id) ? 'learning' : null;
 
   return (
+    <>
     <div>
       {resumed && (
         <div className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-brand-50 px-4 py-2.5 text-sm text-brand-800 dark:bg-brand-500/10 dark:text-brand-200">
@@ -323,24 +565,34 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
 
       <div className="mb-3 flex items-center justify-between gap-3 text-sm">
         <span className="font-medium text-slate-700 tabular-nums dark:text-slate-300" data-testid="flashcard-progress">
-          {state.index + 1} of {total}
+          <Roll value={state.index + 1} /> of {total}
           {state.round > 1 && <span className="ml-2 text-slate-500">Round {state.round}</span>}
         </span>
         <span className="flex items-center gap-3 text-xs tabular-nums">
-          <span className="text-warning-700 dark:text-warning-300">{state.learning.length} learning</span>
-          <span className="text-success-700 dark:text-success-300">{state.known.length} known</span>
+          <span className="text-warning-700 dark:text-warning-300"><Roll value={state.learning.length} /> learning</span>
+          <span className="text-success-700 dark:text-success-300"><Roll value={state.known.length} /> known</span>
         </span>
       </div>
       <ProgressBar value={(state.index + 1) / total} size="sm" label="Card progress" />
 
       <div
         ref={cardRef}
-        className="relative mt-5 touch-pan-y select-none"
+        className="press-soft relative mt-5 touch-pan-y select-none"
         onPointerDown={(e) => {
-          if (!e.isPrimary) return; // a second finger
+          if (!e.isPrimary) {
+            if (gesture.current) gesture.current.second = true;
+            return;
+          }
           suppressClick.current = false;
-          if (e.button !== 0 || flyOut) return;
-          gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, axis: null };
+          if (e.button !== 0) return;
+          sceneRef.current?.getAnimations().forEach((a) => a.finish());
+          // A card on its way back can be caught again.
+          const base = settle.current?.stop() ?? 0;
+          settle.current = null;
+          const caught = Math.abs(drag.current) > 4;
+          gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, base: caught ? base : 0, axis: caught ? 'x' : null, trail: [], second: false };
+          if (caught) e.currentTarget.setPointerCapture(e.pointerId);
+          else if (drag.current) place(0);
         }}
         onPointerMove={(e) => {
           const g = gesture.current;
@@ -349,52 +601,33 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
           const dy = e.clientY - g.y;
           if (!g.axis && Math.hypot(dx, dy) > 10) {
             g.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-            if (g.axis === 'x') e.currentTarget.setPointerCapture(e.pointerId);
+            if (g.axis === 'x') {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              setDragging(true);
+              g.base -= Math.sign(dx) * 10; // starts from where it lies, without a jump
+            }
           }
-          if (g.axis === 'x') {
-            g.dx = dx;
-            setDragX(dx);
-          }
+          if (g.axis !== 'x') return;
+          const x = g.base + dx;
+          g.trail.push({ t: performance.now(), x });
+          if (g.trail.length > 12) g.trail.shift();
+          place(x);
         }}
         onPointerUp={(e) => {
-          const g = gesture.current;
-          if (!g || g.id !== e.pointerId) return;
-          gesture.current = null;
-          if (g.axis !== 'x') return;
-          suppressClick.current = true;
-          const threshold = Math.min(110, e.currentTarget.clientWidth * 0.25);
-          if (g.dx > threshold) commitSwipe('right');
-          else if (g.dx < -threshold) commitSwipe('left');
-          else setDragX(0);
+          if (gesture.current?.id === e.pointerId) release(false, e.clientX - gesture.current.x + gesture.current.base);
         }}
         onPointerCancel={(e) => {
-          if (gesture.current?.id !== e.pointerId) return;
-          gesture.current = null;
-          setDragX(0);
+          if (gesture.current?.id === e.pointerId) release(true);
         }}
         data-testid="flashcard-swipe"
       >
-        <div
-          key={current.id}
-          className="flip-scene relative"
-          style={{
-            transform: `translateX(${flyOut ? (flyOut === 'right' ? 1 : -1) * 120 : 0}vw) translateX(${flyOut ? 0 : dragX}px) rotate(${Math.max(-12, Math.min(12, (flyOut ? (flyOut === 'right' ? 400 : -400) : dragX) / 25))}deg)`,
-            transition: gesture.current?.axis === 'x' ? 'none' : 'transform 180ms ease-out',
-          }}
-        >
-          {dragX !== 0 && (
-            <div aria-hidden className="pointer-events-none absolute inset-x-4 top-4 z-10 flex">
-              <span
-                className={cn(
-                  'rounded-full px-3 py-1 text-sm font-semibold text-white shadow',
-                  dragX > 0 ? 'bg-success-600' : 'ml-auto bg-warning-500',
-                )}
-                style={{ opacity: Math.min(1, Math.abs(dragX) / 90) }}
-              >
-                {dragX > 0 ? 'Know it' : 'Still learning'}
-              </span>
-            </div>
-          )}
+        {dragging && next && (
+          <div ref={nextRef} aria-hidden className={cn(CARD_CLASS, 'absolute inset-0 overflow-hidden will-change-transform')} style={PILE_STYLE}>
+            <Face card={next} side="front" front={front} starred={starredIds.has(next.id)} isReview={isReview} />
+          </div>
+        )}
+        <div key={current.id} ref={sceneRef} className="flip-scene relative z-[1]" style={CARD_STYLE}>
+          <Verdict />
           <div
             role="button"
             tabIndex={0}
@@ -420,55 +653,20 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
               flipped && 'is-flipped',
             )}
           >
-            {[
-              { side: 'front', text: frontText, label: front === 'term' ? 'Term' : 'Definition' },
-              { side: 'back', text: backText, label: front === 'term' ? 'Definition' : 'Term' },
-            ].map((face) => (
+            {(['front', 'back'] as const).map((side) => (
               <div
-                key={face.side}
-                aria-hidden={(face.side === 'back') !== flipped}
-                className={cn(
-                  'flip-face col-start-1 row-start-1 flex flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-10 dark:border-slate-800 dark:bg-slate-900',
-                  face.side === 'back' && 'flip-back',
-                  dragX > 40 && 'border-success-400 dark:border-success-600',
-                  dragX < -40 && 'border-warning-400 dark:border-warning-600',
-                )}
+                key={side}
+                aria-hidden={(side === 'back') !== flipped}
+                className={cn('flip-face col-start-1 row-start-1', CARD_CLASS, side === 'back' && 'flip-back')}
               >
-                <div className="flex items-start justify-between">
-                  <span className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase">{face.label}</span>
-                  <StarButton
-                    starred={starred}
-                    label={current.term}
-                    onToggle={() => void toggleStar(current.setId, current.id)}
-                    className="-mt-2 -mr-2"
-                  />
-                </div>
-                <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
-                  <p
-                    dir="auto"
-                    className={cn(
-                      'max-w-full font-medium break-words whitespace-pre-line text-slate-900 dark:text-white',
-                      textSize(face.text),
-                    )}
-                    data-testid={`flashcard-${face.side}`}
-                  >
-                    {face.text}
-                  </p>
-                  {face.side === 'back' && front === 'term' && current.example && (
-                    <p className="mt-4 max-w-xl text-sm text-slate-500 italic dark:text-slate-400">{current.example}</p>
-                  )}
-                </div>
-                <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                  <span className="truncate">{isReview ? current.setTitle : ''}</span>
-                  {face.side === 'back' && current.sourcePage ? (
-                    <span>Page {current.sourcePage}</span>
-                  ) : face.side === 'front' ? (
-                    <span>
-                      <span className="pointer-coarse:hidden">Click or press Space to flip</span>
-                      <span className="hidden pointer-coarse:inline">Tap to flip</span>
-                    </span>
-                  ) : null}
-                </div>
+                <Face
+                  card={current}
+                  side={side}
+                  front={front}
+                  starred={starred}
+                  isReview={isReview}
+                  onStar={() => void toggleStar(current.setId, current.id)}
+                />
               </div>
             ))}
           </div>
@@ -574,5 +772,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
         </Panel>
       )}
     </div>
+    {leavingCards}
+    </>
   );
 }

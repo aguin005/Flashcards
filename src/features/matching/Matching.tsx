@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Play, RotateCcw, Timer, Trophy } from 'lucide-react';
 import type { StudyModeProps } from '../../pages/StudyPage';
@@ -8,6 +8,7 @@ import { matchBestKey } from '../../state/AppData';
 import { readJSON, setPrefs, usePrefs, writeJSON } from '../../lib/storage';
 import { cn, formatTimer, pluralize, shuffle } from '../../lib/utils';
 import { buildRounds } from '../../lib/matching';
+import { reducedMotion, springEase } from '../../lib/motion';
 import { Badge, Panel, Segmented } from '../../components/ui/primitives';
 import { Button, buttonClass } from '../../components/ui/Button';
 import { PoolPicker, SetupRow, useCardPool, useStartAtTop, type CardPool } from '../study-shared/shared';
@@ -58,6 +59,26 @@ export default function Matching({ cards, setIds, isReview, backTo }: StudyModeP
 
   useEffect(() => () => timers.current.forEach((t) => clearTimeout(t)), []);
 
+  // When a pair is gone, the tiles below it glide up into the free places.
+  const board = useRef<HTMLDivElement>(null);
+  const tops = useRef(new Map<Element, number>());
+  useLayoutEffect(() => {
+    const before = tops.current;
+    tops.current = new Map();
+    const still = reducedMotion();
+    for (const tile of board.current?.querySelectorAll<HTMLElement>('button') ?? []) {
+      const was = before.get(tile);
+      tops.current.set(tile, tile.offsetTop);
+      if (still || was === undefined || was === tile.offsetTop) continue;
+      // Added up, so a second pair that goes meanwhile does not make them jump.
+      tile.animate([{ transform: `translateY(${was - tile.offsetTop}px)` }, { transform: 'translateY(0)' }], {
+        duration: 420,
+        easing: springEase(),
+        composite: 'add',
+      });
+    }
+  }, [removed, phase]);
+
   const later = (fn: () => void, ms: number) => {
     timers.current.push(window.setTimeout(fn, ms));
   };
@@ -93,6 +114,21 @@ export default function Matching({ cards, setIds, isReview, backTo }: StudyModeP
     const id = window.setInterval(() => setElapsed(Date.now() - startedAt), 100);
     return () => clearInterval(id);
   }, [phase, startedAt, allMatched]);
+
+  // The clock stands still while the page is out of sight.
+  useEffect(() => {
+    if (startedAt === null) return;
+    let hiddenAt: number | null = document.hidden ? Date.now() : null;
+    const onChange = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt !== null) {
+        const away = Date.now() - hiddenAt;
+        setStartedAt((t) => (t === null ? t : t + away));
+      }
+    };
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, [startedAt]);
 
   const finishRound = (finalMs: number) => {
     setElapsed(finalMs);
@@ -254,7 +290,7 @@ export default function Matching({ cards, setIds, isReview, backTo }: StudyModeP
         data-testid={`match-${tile.side}`}
         data-card={tile.cardId}
         className={cn(
-          'w-full rounded-xl border-2 p-3 text-left text-sm break-words whitespace-pre-line transition-all duration-300 sm:p-4 sm:text-base',
+          'w-full rounded-xl border-2 p-3 text-left text-sm break-words whitespace-pre-line transition-all duration-300 active:scale-[0.97] active:duration-100 sm:p-4 sm:text-base',
           tile.side === 'term' ? 'font-medium' : 'text-slate-700 dark:text-slate-200',
           !isSelected && !isMatched && 'border-slate-200 bg-white hover:border-brand-300 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-brand-600',
           isSelected && !isWrong && 'border-brand-500 bg-brand-50 dark:bg-brand-500/15',
@@ -281,7 +317,7 @@ export default function Matching({ cards, setIds, isReview, backTo }: StudyModeP
           </span>
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4" data-testid="match-board">
+      <div ref={board} className="relative grid grid-cols-2 gap-3 sm:gap-4" data-testid="match-board">
         <div className="space-y-2.5 sm:space-y-3" role="group" aria-label="Terms">
           {terms.map(renderTile)}
         </div>

@@ -1,12 +1,13 @@
-import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CircleCheck, CircleX, RotateCcw, Trophy } from 'lucide-react';
 import type { DirectionPref, StudyCard } from '../../types';
 import { useAppData } from '../../state/AppData';
 import { isDifficult } from '../../lib/spaced-repetition';
 import { cn, pluralize } from '../../lib/utils';
+import { reducedMotion, spring } from '../../lib/motion';
 import { Button, buttonClass } from '../../components/ui/Button';
-import { Panel, ProgressBar, Segmented } from '../../components/ui/primitives';
+import { Panel, ProgressBar, Roll, Segmented } from '../../components/ui/primitives';
 import { StreakCelebration } from '../streak/StreakCelebration';
 
 export type CardPool = 'all' | 'difficult';
@@ -217,6 +218,45 @@ export function ResultsPanel({
   );
 }
 
+/**
+ * The row with the button for the next question. On phones it floats at the bottom edge while the answer
+ * is too long for the screen, with a soft fade behind it, so going on never needs a scroll first.
+ */
+export function NextBar({ ready, children }: { ready: boolean; children: ReactNode }) {
+  const end = useRef<HTMLDivElement>(null);
+  const [floating, setFloating] = useState(false);
+  useEffect(() => {
+    const watch = new IntersectionObserver(([e]) => setFloating(!e.isIntersecting && e.boundingClientRect.top > 0));
+    watch.observe(end.current!);
+    return () => watch.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    // If the answer ends just below the edge, the page moves up that little bit by itself. A finger stops it.
+    const below = ready ? end.current!.getBoundingClientRect().bottom + 16 - window.innerHeight : 0;
+    if (below <= 0 || below > 180) return;
+    const y = window.scrollY;
+    if (reducedMotion()) {
+      window.scrollTo(0, y + below); // not returned: in new browsers it is a promise, and React would call it
+      return;
+    }
+    const { stop } = spring(y, y + below, 0, (to) => window.scrollTo(0, to));
+    const inputs = ['pointerdown', 'wheel', 'keydown'];
+    inputs.forEach((type) => window.addEventListener(type, stop, { passive: true }));
+    return () => {
+      stop();
+      inputs.forEach((type) => window.removeEventListener(type, stop));
+    };
+  }, [ready]);
+  return (
+    <>
+      <div className="next-bar mt-4 flex items-center justify-between gap-3" data-ready={ready || undefined} data-floating={floating || undefined}>
+        {children}
+      </div>
+      <div ref={end} className="h-px" aria-hidden />
+    </>
+  );
+}
+
 export function QuestionHeader({
   index,
   total,
@@ -237,7 +277,7 @@ export function QuestionHeader({
           {label ? `${label} · ` : ''}Question {index + 1} of {total}
         </span>
         <span className="text-slate-500 tabular-nums dark:text-slate-400">
-          {correct} / {answered} correct
+          <Roll value={correct} /> / {answered} correct
         </span>
       </div>
       {total > 30 ? (
@@ -245,7 +285,9 @@ export function QuestionHeader({
       ) : (
         <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full" aria-hidden>
           {Array.from({ length: total }, (_, i) => (
-            <div key={i} className={cn('h-full flex-1', i < answered ? 'bg-brand-500' : 'bg-slate-200 dark:bg-slate-800')} />
+            <div key={i} className="h-full flex-1 bg-slate-200 dark:bg-slate-800">
+              <div className={cn('h-full origin-left bg-brand-500 transition-transform duration-300 ease-out', i >= answered && 'scale-x-0')} />
+            </div>
           ))}
         </div>
       )}

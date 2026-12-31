@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarClock, Star } from 'lucide-react';
 import type { CardProgress, MasteryLevel, StudySet } from '../types';
@@ -41,25 +42,27 @@ export function StarButton({
   label: string;
   className?: string;
 }) {
+  const [given, setGiven] = useState(false); // only a star given here pops, not one that was there already
   return (
     <button
       type="button"
       onClick={(e) => {
         e.stopPropagation();
+        setGiven(!starred);
         onToggle();
       }}
       aria-pressed={Boolean(starred)}
       aria-label={starred ? `Unstar ${label}` : `Star ${label}`}
       title={starred ? 'Starred as difficult' : 'Star as difficult'}
       className={cn(
-        'inline-flex size-11 items-center justify-center rounded-lg transition-colors sm:size-9',
+        'press-deep inline-flex size-11 items-center justify-center rounded-lg sm:size-9',
         starred
           ? 'text-warning-500 hover:bg-warning-50 dark:hover:bg-warning-500/10'
           : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200',
         className,
       )}
     >
-      <Star className={cn('size-5', starred && 'fill-current')} />
+      <Star className={cn('size-5', starred && 'fill-current', starred && given && 'star-given')} />
     </button>
   );
 }
@@ -126,13 +129,17 @@ export function SetCard({
   const counts = setMasteryCounts(set, progress);
   const due = set.cards.filter((c) => isDue(progress[c.id])).length;
   return (
-    <Link to={`/sets/${set.id}`} className="group block rounded-2xl" data-testid="set-card">
+    <Link to={`/sets/${set.id}`} className="press-soft group block rounded-2xl" data-testid="set-card">
       <Panel className="flex h-full flex-col p-5 transition-shadow group-hover:shadow-md group-hover:ring-1 group-hover:ring-brand-200 dark:group-hover:ring-brand-800">
         <div className="flex items-start justify-between gap-3">
           <h3 className="line-clamp-2 font-semibold text-slate-900 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-300">
             {set.title}
           </h3>
-          {set.subject && <Badge tone="brand" className="shrink-0">{set.subject}</Badge>}
+          {set.subject && (
+            <Badge tone="brand" className="max-w-[45%] shrink-0" title={set.subject}>
+              <span className="truncate">{set.subject}</span>
+            </Badge>
+          )}
         </div>
         {set.description && (
           <p className="mt-1 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">{set.description}</p>

@@ -63,6 +63,7 @@ export function FocusLayout({ title, backTo, children }: { title: string; backTo
         <div className="relative mx-auto flex h-16 max-w-5xl items-center gap-2 px-3 sm:px-6">
           <GlassLink
             to={backTo}
+            state={{ back: true }}
             aria-label="Exit study mode"
             className="glass-press inline-flex size-11 shrink-0 items-center justify-center rounded-full text-(--glass-fg)"
           >

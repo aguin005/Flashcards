@@ -4,6 +4,8 @@ import { Button } from './Button';
 import { Modal } from './Modal';
 import { Input } from './primitives';
 import { Glass } from '../glass/Glass';
+import { cn } from '../../lib/utils';
+import { reducedMotion } from '../../lib/motion';
 
 // ---------- Toasts ----------
 
@@ -13,7 +15,11 @@ interface ToastItem {
   kind: ToastKind;
   title: string;
   description?: string;
+  leaving?: boolean;
 }
+
+/** How long a message takes to go; the same as in index.css. */
+const TOAST_LEAVES_MS = 220;
 
 interface ToastApi {
   toast: (t: { kind?: ToastKind; title: string; description?: string }) => void;
@@ -31,7 +37,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
 
-  const dismiss = useCallback((id: number) => setItems((list) => list.filter((t) => t.id !== id)), []);
+  const dismiss = useCallback((id: number) => {
+    setItems((list) => list.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
+    setTimeout(() => setItems((list) => list.filter((t) => t.id !== id)), reducedMotion() ? 0 : TOAST_LEAVES_MS);
+  }, []);
 
   const toast = useCallback<ToastApi['toast']>(
     ({ kind = 'info', title, description }) => {
@@ -58,7 +67,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={t.id}
             adaptive
             role={t.kind === 'error' ? 'alert' : 'status'}
-            className="glass-drop pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-[24px] p-3.5 lg:origin-bottom"
+            className={cn(
+              t.leaving ? 'glass-drop-out' : 'glass-drop pointer-events-auto',
+              'flex w-full max-w-sm items-start gap-3 rounded-[24px] p-3.5 lg:origin-bottom',
+            )}
           >
             {t.kind === 'success' && <CircleCheck className="mt-0.5 size-5 shrink-0 text-(--glass-success)" aria-hidden />}
             {t.kind === 'error' && <CircleAlert className="mt-0.5 size-5 shrink-0 text-(--glass-danger)" aria-hidden />}

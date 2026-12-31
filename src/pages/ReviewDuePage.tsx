@@ -118,7 +118,7 @@ export default function ReviewDuePage() {
                   <Link
                     key={id}
                     to={`/study/flashcards?review=1&set=${id}`}
-                    className="flex items-center justify-between gap-3 p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                    className="flex items-center justify-between gap-3 p-4 transition-colors duration-150 first:rounded-t-2xl last:rounded-b-2xl hover:bg-slate-50 active:bg-slate-100 active:duration-0 dark:hover:bg-slate-800/50 dark:active:bg-slate-800"
                   >
                     <span className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">{title}</span>
                     <span className="shrink-0 rounded-full bg-danger-50 px-2 py-0.5 text-xs font-semibold text-danger-700 tabular-nums dark:bg-danger-500/15 dark:text-danger-300">
@@ -134,15 +134,17 @@ export default function ReviewDuePage() {
               </h2>
               <Panel className="divide-y divide-slate-100 dark:divide-slate-800">
                 {due.slice(0, 50).map((c) => (
-                  <div key={c.id} className="flex items-start justify-between gap-3 p-4" data-testid="due-card">
-                    <div className="min-w-0">
-                      <p className="font-medium break-words text-slate-900 dark:text-white">{c.term}</p>
-                      <p className="mt-0.5 line-clamp-1 text-sm text-slate-500 dark:text-slate-400">{c.definition}</p>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        {c.setTitle} · due {formatRelative(progress[c.id]?.nextReviewAt ?? now, now)}
-                      </p>
+                  <div key={c.id} className="p-4" data-testid="due-card">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="min-w-0 font-medium break-words text-slate-900 dark:text-white">{c.term}</p>
+                      <span className="shrink-0">
+                        <MasteryBadge progress={progress[c.id]} />
+                      </span>
                     </div>
-                    <MasteryBadge progress={progress[c.id]} />
+                    <p className="mt-0.5 line-clamp-1 text-sm text-slate-500 dark:text-slate-400">{c.definition}</p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      {c.setTitle} · due {formatRelative(progress[c.id]?.nextReviewAt ?? now, now)}
+                    </p>
                   </div>
                 ))}
                 {due.length > 50 && (
@@ -159,7 +161,7 @@ export default function ReviewDuePage() {
           type="button"
           onClick={() => setShowHow((s) => !s)}
           aria-expanded={showHow}
-          className="flex w-full items-center justify-between p-5 text-left"
+          className="press-soft flex w-full items-center justify-between p-5 text-left"
         >
           <span className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
             <Sparkles className="size-4 text-brand-600" aria-hidden /> How scheduling works
@@ -167,7 +169,7 @@ export default function ReviewDuePage() {
           <ChevronDown className={cn('size-4 text-slate-500 transition-transform', showHow && 'rotate-180')} aria-hidden />
         </button>
         {showHow && (
-          <div className="border-t border-slate-100 p-5 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-300">
+          <div className="animate-fade-in border-t border-slate-100 p-5 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-300">
             <p>
               Each card sits in a box. A correct answer moves it up one box and pushes the next review further out. A missed
               card drops back to Learning and returns within minutes. Extra correct answers before a card is due still count

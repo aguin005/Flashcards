@@ -240,7 +240,8 @@ function SetEditor({ setId }: { setId?: string }) {
     <div>
       <Link
         to={backTo}
-        className="mb-2 -ml-2.5 inline-flex items-center gap-1.5 rounded-lg py-2 pr-3 pl-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+        state={{ back: true }}
+        className="press mb-2 -ml-2.5 inline-flex items-center gap-1.5 rounded-lg py-2 pr-3 pl-2.5 text-sm font-medium text-slate-600 active:bg-slate-200/60 dark:active:bg-slate-800 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
       >
         <ArrowLeft className="size-4 shrink-0" /> {existing ? existing.title : 'My Study Sets'}
       </Link>
@@ -320,7 +321,7 @@ function SetEditor({ setId }: { setId?: string }) {
       <button
         type="button"
         onClick={addRow}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 py-4 text-sm font-medium text-slate-600 hover:border-brand-400 hover:text-brand-700 dark:border-slate-700 dark:text-slate-400 dark:hover:border-brand-500 dark:hover:text-brand-300"
+        className="press-soft mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 py-4 text-sm font-medium text-slate-600 hover:border-brand-400 hover:text-brand-700 active:border-brand-400 active:text-brand-700 dark:border-slate-700 dark:text-slate-400 dark:hover:border-brand-500 dark:hover:text-brand-300"
       >
         <Plus className="size-4" /> Add card
       </button>
@@ -381,7 +382,7 @@ const EditorRow = memo(function EditorRow({
             type="button"
             onClick={() => setShowMore((s) => !s)}
             aria-expanded={showMore}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-2.5 text-xs font-medium text-slate-500 hover:bg-slate-100 sm:py-1 dark:hover:bg-slate-800"
+            className="press inline-flex items-center gap-1 rounded-lg px-2 py-2.5 text-xs font-medium text-slate-500 hover:bg-slate-100 sm:py-1 dark:hover:bg-slate-800"
           >
             Example and options <ChevronDown className={cn('size-3.5 transition-transform', showMore && 'rotate-180')} />
           </button>
@@ -389,7 +390,7 @@ const EditorRow = memo(function EditorRow({
             type="button"
             onClick={() => onRemove(row.key)}
             aria-label={`Delete card ${index + 1}`}
-            className="inline-flex size-10 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 sm:size-8 hover:bg-danger-50 hover:text-danger-600 dark:hover:bg-danger-500/10"
+            className="press-deep inline-flex size-10 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 sm:size-8 hover:bg-danger-50 hover:text-danger-600 active:text-danger-600 dark:hover:bg-danger-500/10"
           >
             <Trash className="size-4" />
           </button>

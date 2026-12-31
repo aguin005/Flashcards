@@ -57,19 +57,19 @@ function Welcome() {
         <div className="mt-6 flex flex-wrap gap-2">
           <Link
             to="/upload"
-            className="inline-flex h-12 items-center gap-2 rounded-xl bg-white px-5 font-medium text-brand-800 shadow-sm hover:bg-brand-50"
+            className="press inline-flex h-12 items-center gap-2 rounded-xl bg-white px-5 font-medium text-brand-800 shadow-sm hover:bg-brand-50"
           >
             <FileUp className="size-5" /> Upload a PDF
           </Link>
           <Link
             to="/upload?mode=paste"
-            className="inline-flex h-12 items-center gap-2 rounded-xl px-5 font-medium text-white ring-1 ring-white/30 hover:bg-white/10"
+            className="press inline-flex h-12 items-center gap-2 rounded-xl px-5 font-medium text-white ring-1 ring-white/30 hover:bg-white/10 active:bg-white/20"
           >
             <ClipboardPaste className="size-5" /> Paste text
           </Link>
           <Link
             to="/sets/new"
-            className="inline-flex h-12 items-center gap-2 rounded-xl px-5 font-medium text-white ring-1 ring-white/30 hover:bg-white/10"
+            className="press inline-flex h-12 items-center gap-2 rounded-xl px-5 font-medium text-white ring-1 ring-white/30 hover:bg-white/10 active:bg-white/20"
           >
             <Plus className="size-5" /> Create a set by hand
           </Link>
@@ -143,40 +143,41 @@ export function DashboardPage() {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Panel className="p-5 lg:col-span-2" data-testid="review-due-card">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                <CalendarClock className="size-4 text-brand-600 dark:text-brand-400" aria-hidden /> Review due
-              </h2>
-              {due.length > 0 ? (
-                <>
-                  <p className="mt-3 flex flex-wrap items-baseline gap-x-2 text-slate-900 dark:text-white">
-                    <span className="text-4xl font-semibold tracking-tight tabular-nums">{due.length}</span>
-                    <span className="text-base font-semibold">{due.length === 1 ? 'card' : 'cards'} due now</span>
-                  </p>
-                  <p className="text-sm text-slate-600 dark:text-slate-400" data-testid="due-detail">
-                    {overdue > 0 && (
-                      <span className="font-semibold text-danger-700 dark:text-danger-300">{overdueLine(due.length, overdue)} </span>
-                    )}
-                    {due.length === 1 ? 'Review it today so it stays fresh.' : 'Review them today so they stay fresh.'}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="mt-3 flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-white">
-                    <CalendarCheck className="size-5 text-success-600" aria-hidden /> All caught up
-                  </p>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
-                    {upcoming.nextAt ? `Next review ${formatRelative(upcoming.nextAt, now)}` : 'Study a set to schedule reviews.'}
-                    {upcoming.tomorrow > 0 && ` · ${upcoming.tomorrow} due tomorrow`}
-                  </p>
-                </>
-              )}
-            </div>
-            {due.length > 0 && (
-              <Link to="/study/flashcards?review=1" className={buttonClass('primary')} data-testid="start-review">
-                Review {due.length > 1 ? `${due.length} now` : 'now'} <ArrowRight className="size-4" />
-              </Link>
+          {/* On phones the button sits beside the number, and the text below it has the whole width. */}
+          <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 sm:gap-x-4">
+            <h2 className="col-span-2 flex items-center gap-2 text-sm font-semibold text-slate-900 sm:col-span-1 dark:text-white">
+              <CalendarClock className="size-4 text-brand-600 dark:text-brand-400" aria-hidden /> Review due
+            </h2>
+            {due.length > 0 ? (
+              <>
+                <p className="mt-3 flex flex-wrap items-baseline gap-x-2 text-slate-900 max-sm:gap-x-1.5 sm:col-start-1 dark:text-white">
+                  <span className="text-4xl font-semibold tracking-tight tabular-nums">{due.length}</span>
+                  <span className="text-base font-semibold">{due.length === 1 ? 'card' : 'cards'} due now</span>
+                </p>
+                <Link
+                  to="/study/flashcards?review=1"
+                  className={buttonClass('primary', 'md', 'max-sm:mt-3 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-start')}
+                  data-testid="start-review"
+                >
+                  Review {due.length > 1 ? `${due.length} now` : 'now'} <ArrowRight className="size-4" />
+                </Link>
+                <p className="col-span-2 text-sm text-pretty text-slate-600 max-sm:mt-1.5 dark:text-slate-400" data-testid="due-detail">
+                  {overdue > 0 && (
+                    <span className="font-semibold text-danger-700 dark:text-danger-300">{overdueLine(due.length, overdue)} </span>
+                  )}
+                  {due.length === 1 ? 'Review it today so it stays fresh.' : 'Review them today so they stay fresh.'}
+                </p>
+              </>
+            ) : (
+              <div className="col-span-2">
+                <p className="mt-3 flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-white">
+                  <CalendarCheck className="size-5 text-success-600" aria-hidden /> All caught up
+                </p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  {upcoming.nextAt ? `Next review ${formatRelative(upcoming.nextAt, now)}` : 'Study a set to schedule reviews.'}
+                  {upcoming.tomorrow > 0 && ` · ${upcoming.tomorrow} due tomorrow`}
+                </p>
+              </div>
             )}
           </div>
           {due.length > 0 && (
@@ -185,7 +186,7 @@ export function DashboardPage() {
                 <li key={setId} className="max-w-full">
                   <Link
                     to={`/study/flashcards?review=1&set=${setId}`}
-                    className="inline-flex max-w-full items-center gap-2 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 hover:border-brand-300 hover:bg-brand-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-brand-500/10"
+                    className="press inline-flex max-w-full items-center gap-2 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 hover:border-brand-300 hover:bg-brand-50 active:border-brand-300 active:bg-brand-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-brand-500/10 dark:active:bg-brand-500/10"
                   >
                     <span className="min-w-0 break-words">{sets.find((s) => s.id === setId)?.title}</span>
                     <span className="text-slate-500 tabular-nums">{n}</span>
@@ -217,7 +218,7 @@ export function DashboardPage() {
           { label: 'Mastered', value: counts.mastered.toLocaleString() },
           { label: 'Accuracy', value: accuracy === null ? '–' : `${Math.round(accuracy * 100)}%` },
         ].map((s) => (
-          <Link key={s.label} to="/progress" className="rounded-2xl">
+          <Link key={s.label} to="/progress" className="press-soft rounded-2xl">
             <Panel className="p-4 hover:shadow-md">
               <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{s.label}</div>
               <div className="mt-1 text-xl font-semibold text-slate-900 dark:text-white">{s.value}</div>

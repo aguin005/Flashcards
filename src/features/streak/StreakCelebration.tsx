@@ -6,7 +6,8 @@ import { LS_PREFIX, readJSON, writeJSON } from '../../lib/storage';
 import { addDays, dayKey, pluralize } from '../../lib/utils';
 import { Button, buttonClass } from '../../components/ui/Button';
 import { ProgressBar } from '../../components/ui/primitives';
-import { SHEET_CLASS, useSheetRef } from '../../components/ui/Modal';
+import { SHEET_CLASS, SHEET_LEAVES_MS, useSheet, useSheetRef } from '../../components/ui/Modal';
+import { useLeaving } from '../../lib/motion';
 import { FlameMark, WeekStrip } from './StreakParts';
 import { useStreak, useToday } from './useStreak';
 
@@ -31,12 +32,8 @@ export function StreakCelebration() {
     setOpen(true);
   }, [streak.studiedToday, key]);
 
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open, ref]);
+  useSheet(ref, open);
+  const { shown } = useLeaving(open, SHEET_LEAVES_MS);
 
   const close = () => setOpen(false);
   const { current } = streak;
@@ -68,9 +65,9 @@ export function StreakCelebration() {
       }}
       className={`${SHEET_CLASS} max-w-sm`}
     >
-      {open && (
+      {shown && (
         <div className="flex max-h-[90dvh] flex-col overflow-y-auto px-5 pt-6 pb-5 text-center">
-          <FlameMark lit className="mx-auto size-20 animate-flame-in [transform-origin:50%_90%]" />
+          <FlameMark lit className="mx-auto size-20 shrink-0 animate-flame-in [transform-origin:50%_90%]" />
           <h2 id={titleId} className="mt-2 flex animate-rise-in flex-col items-center">
             <span className="text-6xl leading-none font-extrabold tracking-tight text-streak-600 tabular-nums dark:text-streak-400" data-testid="celebration-count">
               {current}
