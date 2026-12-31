@@ -280,7 +280,11 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
         )}
         <div className="mt-8 flex flex-col justify-center gap-2 sm:flex-row">
           {learningCount > 0 && (
-            <Button onClick={studyLearningAgain} icon={<RotateCcw className="size-4" />}>
+            <Button
+              onClick={studyLearningAgain}
+              icon={<RotateCcw className="size-4 shrink-0" />}
+              className="h-auto! min-h-10 py-2 whitespace-normal!"
+            >
               Study {pluralize(learningCount, 'still-learning card')} again
             </Button>
           )}

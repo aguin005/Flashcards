@@ -182,12 +182,12 @@ export function DashboardPage() {
           {due.length > 0 && (
             <ul className="mt-4 flex flex-wrap gap-2">
               {[...dueBySet.entries()].slice(0, 5).map(([setId, n]) => (
-                <li key={setId}>
+                <li key={setId} className="max-w-full">
                   <Link
                     to={`/study/flashcards?review=1&set=${setId}`}
-                    className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 hover:border-brand-300 hover:bg-brand-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-brand-500/10"
+                    className="inline-flex max-w-full items-center gap-2 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 hover:border-brand-300 hover:bg-brand-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-brand-500/10"
                   >
-                    {sets.find((s) => s.id === setId)?.title}
+                    <span className="min-w-0 break-words">{sets.find((s) => s.id === setId)?.title}</span>
                     <span className="text-slate-500 tabular-nums">{n}</span>
                   </Link>
                 </li>

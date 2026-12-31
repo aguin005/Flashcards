@@ -177,8 +177,9 @@ export default function ProgressPage() {
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {missed.map(({ card, progress: p }) => (
                         <tr key={card.id}>
-                          <td className="px-4 py-2.5">
-                            <Link to={`/sets/${card.setId}`} className="font-medium text-slate-900 hover:underline dark:text-white">
+                          {/* Takes the space that is left, so a long set title is cut short instead of pushing the numbers out. */}
+                          <td className="w-full max-w-0 px-4 py-2.5">
+                            <Link to={`/sets/${card.setId}`} className="font-medium break-words text-slate-900 hover:underline dark:text-white">
                               {card.term}
                             </Link>
                             <div className="truncate text-xs text-slate-500 dark:text-slate-400">{card.setTitle}</div>
