@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -114,6 +114,8 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
   const [showSettings, setShowSettings] = useState(false);
   const [showKeys, setShowKeys] = useState(false);
 
+  const cardRef = useRef<HTMLDivElement>(null);
+
   // Swipe gestures: drag right for "Know it", left for "Still learning"; a tap flips.
   const [dragX, setDragX] = useState(0);
   const [flyOut, setFlyOut] = useState<'left' | 'right' | null>(null);
@@ -134,6 +136,11 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
 
   const current: StudyCard | undefined = byId.get(state.order[state.index]);
   const total = state.order.length;
+
+  // The buttons are below the card, so after a long card the next one starts at its top again.
+  useLayoutEffect(() => {
+    if (!cardRef.current || cardRef.current.getBoundingClientRect().top < 0) window.scrollTo(0, 0);
+  }, [current?.id, state.finished]);
 
   // While a swiped card flies out it still has to be marked, so other buttons and keys wait for it.
   const go = useCallback(
@@ -323,6 +330,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
       <ProgressBar value={(state.index + 1) / total} size="sm" label="Card progress" />
 
       <div
+        ref={cardRef}
         className="relative mt-5 touch-pan-y select-none"
         onPointerDown={(e) => {
           if (!e.isPrimary) return; // a second finger
@@ -433,6 +441,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
                 </div>
                 <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
                   <p
+                    dir="auto"
                     className={cn(
                       'max-w-full font-medium break-words whitespace-pre-line text-slate-900 dark:text-white',
                       textSize(face.text),
