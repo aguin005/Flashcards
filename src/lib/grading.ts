@@ -1,4 +1,4 @@
-import { normalizeText } from './utils';
+import { normalizeText, textKey } from './utils';
 
 /**
  * Local, rule-based grading for written answers. No AI service is involved.
@@ -6,8 +6,9 @@ import { normalizeText } from './utils';
  * - "correct": the normalized answer exactly matches the expected answer,
  *   one of its explicitly stored alternates, or one of its listed variants
  *   (text without parentheses, items separated by ";" or "/").
- * - "close": a likely typo in a term, or a definition that shares many key
- *   words with the expected one. The learner decides with one click.
+ * - "close": a likely typo in a term, a definition that shares many key
+ *   words with the expected one, or an answer that only differs in a sign
+ *   ("C" for "C++") or a "not". The learner decides with one click.
  * - "incorrect": everything else. The learner can still override.
  */
 
@@ -28,8 +29,16 @@ const STOPWORDS = new Set(
 );
 
 export function normalizeAnswer(s: string): string {
-  return normalizeText(s).replace(ARTICLES, '').trim();
+  return textKey(s).replace(ARTICLES, '').trim();
 }
+
+/** Signs that change the meaning, which normalizing drops: "+", "<", ">", the "#" in "C#", and a minus in front. */
+function signs(s: string): string {
+  const text = s.replace(/[-=]>/g, ' ').replace(/≤/g, '<').replace(/≥/g, '>');
+  return (text.match(/[+<>]|\b#|^\s*[-−–](?=[\d.])/g) ?? []).join('').replace(/\s*[−–]/g, '-').trim();
+}
+
+const NEGATION = /\b(?:no|not|never|none|without|cannot|\w+n t)\b/;
 
 /**
  * Answer variants listed in the stored text itself: the text without
@@ -108,14 +117,15 @@ export function gradeAnswer(
 
   const candidates = [expected, ...(opts.alternates ?? [])]
     .flatMap((text) => answerVariants(text, opts.kind))
-    .map(normalizeAnswer)
-    .filter(Boolean);
+    .map((text) => ({ text: normalizeAnswer(text), signs: signs(text) }))
+    .filter((c) => c.text);
 
-  if (candidates.includes(given)) return { verdict: 'correct', similarity: 1 };
+  const same = candidates.filter((c) => c.text === given);
+  if (same.length) return { verdict: same.some((c) => c.signs === signs(input)) ? 'correct' : 'close', similarity: 1 };
 
   if (opts.kind === 'term') {
     let best = 0;
-    for (const c of candidates) {
+    for (const { text: c } of candidates) {
       const dist = levenshtein(given, c);
       const allowed = c.length >= 9 ? 2 : c.length >= 4 ? 1 : 0;
       const sim = 1 - dist / Math.max(given.length, c.length);
@@ -126,8 +136,12 @@ export function gradeAnswer(
   }
 
   let best = 0;
-  for (const c of candidates) best = Math.max(best, keywordSimilarity(given, c));
-  if (best >= 0.85) return { verdict: 'correct', similarity: best };
+  for (const { text: c } of candidates) {
+    const sim = keywordSimilarity(given, c);
+    // "has a nucleus" and "has no nucleus" share every key word.
+    if (sim >= 0.85 && NEGATION.test(given) === NEGATION.test(c)) return { verdict: 'correct', similarity: sim };
+    best = Math.max(best, sim);
+  }
   if (best >= 0.4) return { verdict: 'close', similarity: best };
   return { verdict: 'incorrect', similarity: best };
 }

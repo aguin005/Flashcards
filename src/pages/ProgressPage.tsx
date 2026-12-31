@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ChartColumn, Flame } from 'lucide-react';
 import { useAppData } from '../state/AppData';
 import { useStreak } from '../features/streak/useStreak';
+import { useNow } from '../hooks/useNow';
 import {
   activityByDay,
   cardsStudiedCount,
@@ -30,16 +31,17 @@ const MODE_LABELS: Record<StudyMode, string> = {
 export default function ProgressPage() {
   const { sets, progress, sessions } = useAppData();
   const { dailyGoal } = usePrefs();
+  const now = useNow(60_000, useLocation().key);
   const [range, setRange] = useState<'7' | '30'>('7');
   const [view, setView] = useState<'chart' | 'table'>('chart');
 
   const totalCards = sets.reduce((n, s) => n + s.cards.length, 0);
   const counts = useMemo(() => masteryCounts(sets, progress), [sets, progress]);
   const studied = useMemo(() => cardsStudiedCount(sets, progress), [sets, progress]);
-  const due = useMemo(() => dueCards(sets, progress).length, [sets, progress]);
+  const due = useMemo(() => dueCards(sets, progress, now).length, [sets, progress, now]);
   const accuracy = useMemo(() => overallAccuracy(progress), [progress]);
   const streak = useStreak();
-  const activity = useMemo(() => activityByDay(sessions, Number(range)), [sessions, range]);
+  const activity = useMemo(() => activityByDay(sessions, Number(range), now), [sessions, range, now]);
   const missed = useMemo(() => mostMissed(sets, progress, 10), [sets, progress]);
   const setTitles = useMemo(() => new Map(sets.map((s) => [s.id, s.title])), [sets]);
   const recent = useMemo(
@@ -175,8 +177,9 @@ export default function ProgressPage() {
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {missed.map(({ card, progress: p }) => (
                         <tr key={card.id}>
-                          <td className="px-4 py-2.5">
-                            <Link to={`/sets/${card.setId}`} className="font-medium text-slate-900 hover:underline dark:text-white">
+                          {/* Takes the space that is left, so a long set title is cut short instead of pushing the numbers out. */}
+                          <td className="w-full max-w-0 px-4 py-2.5">
+                            <Link to={`/sets/${card.setId}`} className="font-medium break-words text-slate-900 hover:underline dark:text-white">
                               {card.term}
                             </Link>
                             <div className="truncate text-xs text-slate-500 dark:text-slate-400">{card.setTitle}</div>

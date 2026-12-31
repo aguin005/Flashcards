@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -91,11 +91,17 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
       const saved = readJSON<FlashState | null>(persistKey, null);
       if (saved && Array.isArray(saved.order)) {
         const order = saved.order.filter((id) => byId.has(id));
+        // Cards added to the set since then join the end of a round that has every card.
+        if (order.length > 0 && saved.round === 1 && !saved.starredOnly) {
+          const had = new Set(order);
+          order.push(...cards.filter((c) => !had.has(c.id)).map((c) => c.id));
+        }
         if (order.length > 0 && !saved.finished) {
           return {
             ...saved,
             order,
-            index: Math.min(saved.index, order.length - 1),
+            // Counted, so a card deleted from the set does not make the place jump ahead.
+            index: Math.min(saved.order.slice(0, saved.index).filter((id) => byId.has(id)).length, order.length - 1),
             known: saved.known.filter((id) => byId.has(id)),
             learning: saved.learning.filter((id) => byId.has(id)),
           };
@@ -107,6 +113,8 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
   const [flipped, setFlipped] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showKeys, setShowKeys] = useState(false);
+
+  const cardRef = useRef<HTMLDivElement>(null);
 
   // Swipe gestures: drag right for "Know it", left for "Still learning"; a tap flips.
   const [dragX, setDragX] = useState(0);
@@ -129,19 +137,29 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
   const current: StudyCard | undefined = byId.get(state.order[state.index]);
   const total = state.order.length;
 
-  const go = useCallback((delta: number) => {
-    setFlipped(false);
-    setState((s) => {
-      const next = s.index + delta;
-      if (next < 0) return s;
-      if (next >= s.order.length) return { ...s, finished: true };
-      return { ...s, index: next };
-    });
-  }, []);
+  // The buttons are below the card, so after a long card the next one starts at its top again.
+  useLayoutEffect(() => {
+    if (!cardRef.current || cardRef.current.getBoundingClientRect().top < 0) window.scrollTo(0, 0);
+  }, [current?.id, state.finished]);
+
+  // While a swiped card flies out it still has to be marked, so other buttons and keys wait for it.
+  const go = useCallback(
+    (delta: number) => {
+      if (flyOut) return;
+      setFlipped(false);
+      setState((s) => {
+        const next = s.index + delta;
+        if (next < 0) return s;
+        if (next >= s.order.length) return { ...s, finished: true };
+        return { ...s, index: next };
+      });
+    },
+    [flyOut],
+  );
 
   const mark = useCallback(
     (know: boolean) => {
-      if (!current) return;
+      if (!current || flyOut) return;
       record(current, know);
       setFlipped(false);
       setState((s) => {
@@ -152,7 +170,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
         return { ...s, known, learning, index: Math.min(next, s.order.length - 1), finished: next >= s.order.length };
       });
     },
-    [current, record],
+    [current, record, flyOut],
   );
 
   const commitSwipe = (dir: 'left' | 'right') => {
@@ -262,7 +280,11 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
         )}
         <div className="mt-8 flex flex-col justify-center gap-2 sm:flex-row">
           {learningCount > 0 && (
-            <Button onClick={studyLearningAgain} icon={<RotateCcw className="size-4" />}>
+            <Button
+              onClick={studyLearningAgain}
+              icon={<RotateCcw className="size-4 shrink-0" />}
+              className="h-auto! min-h-10 py-2 whitespace-normal!"
+            >
               Study {pluralize(learningCount, 'still-learning card')} again
             </Button>
           )}
@@ -312,8 +334,10 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
       <ProgressBar value={(state.index + 1) / total} size="sm" label="Card progress" />
 
       <div
+        ref={cardRef}
         className="relative mt-5 touch-pan-y select-none"
         onPointerDown={(e) => {
+          if (!e.isPrimary) return; // a second finger
           suppressClick.current = false;
           if (e.button !== 0 || flyOut) return;
           gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, axis: null };
@@ -334,15 +358,17 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
         }}
         onPointerUp={(e) => {
           const g = gesture.current;
+          if (!g || g.id !== e.pointerId) return;
           gesture.current = null;
-          if (!g || g.id !== e.pointerId || g.axis !== 'x') return;
+          if (g.axis !== 'x') return;
           suppressClick.current = true;
           const threshold = Math.min(110, e.currentTarget.clientWidth * 0.25);
           if (g.dx > threshold) commitSwipe('right');
           else if (g.dx < -threshold) commitSwipe('left');
           else setDragX(0);
         }}
-        onPointerCancel={() => {
+        onPointerCancel={(e) => {
+          if (gesture.current?.id !== e.pointerId) return;
           gesture.current = null;
           setDragX(0);
         }}
@@ -381,7 +407,8 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
               setFlipped((f) => !f);
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              // Enter on the star inside the card belongs to the star.
+              if (e.key === 'Enter' && e.target === e.currentTarget) {
                 e.preventDefault();
                 setFlipped((f) => !f);
               }
@@ -418,6 +445,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
                 </div>
                 <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
                   <p
+                    dir="auto"
                     className={cn(
                       'max-w-full font-medium break-words whitespace-pre-line text-slate-900 dark:text-white',
                       textSize(face.text),

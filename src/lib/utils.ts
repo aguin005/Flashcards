@@ -30,14 +30,23 @@ export function seededRng(seed: number): Rng {
   };
 }
 
-/** Lowercase, strip accents and punctuation, collapse whitespace. Used for comparisons. */
+/** normalizeText, but a text of only symbols ("≤", "∞") stays as it is instead of becoming empty. */
+export function textKey(s: string): string {
+  return normalizeText(s) || s.trim();
+}
+
+/**
+ * Lowercase, strip accents and punctuation, collapse whitespace. Used for comparisons. Accents are the
+ * marks over Latin, Greek and Cyrillic letters, Hebrew points and Arabic vowel signs. Marks that make
+ * another letter (Japanese か and が, Hindi vowels) stay.
+ */
 export function normalizeText(s: string): string {
   return s
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u064b-\u065f\u0670\ufe00-\ufe0f]/g, '')
     .toLowerCase()
     .replace(/&/g, ' and ')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

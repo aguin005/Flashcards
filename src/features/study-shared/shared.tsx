@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CircleCheck, CircleX, RotateCcw, Trophy } from 'lucide-react';
 import type { DirectionPref, StudyCard } from '../../types';
@@ -19,6 +19,13 @@ export function useCardPool(cards: StudyCard[], pool: CardPool): StudyCard[] {
     const starred = new Set(sets.flatMap((s) => s.cards.filter((c) => c.starred).map((c) => c.id)));
     return cards.filter((c) => isDifficult(progress[c.id], starred.has(c.id)));
   }, [cards, pool, progress, sets]);
+}
+
+/** Starts every new step (a question, the results) at the top of the page, also after scrolling down a long one. */
+export function useStartAtTop(step: string) {
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0); // in braces: newer browsers return a promise, which React would take for a clean-up
+  }, [step]);
 }
 
 export function SetupRow({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
@@ -86,6 +93,8 @@ export function DirectionPicker({
 
 export function CountPicker({ value, onChange, max }: { value: number; onChange: (n: number) => void; max: number }) {
   const presets = [5, 10, 20].filter((n) => n < max);
+  // What is typed so far, so the box can be emptied to type another number.
+  const [typed, setTyped] = useState<string | null>(null);
   return (
     <SetupRow label="Number of questions">
       <div className="flex items-center gap-2">
@@ -100,9 +109,11 @@ export function CountPicker({ value, onChange, max }: { value: number; onChange:
           type="number"
           min={1}
           max={max}
-          value={Math.min(value, max)}
+          value={typed ?? Math.min(value, max)}
           aria-label="Custom number of questions"
+          onBlur={() => setTyped(null)}
           onChange={(e) => {
+            setTyped(e.target.value);
             const n = parseInt(e.target.value, 10);
             if (Number.isFinite(n)) onChange(Math.max(1, Math.min(max, n)));
           }}
@@ -138,7 +149,8 @@ export function ResultsPanel({
   backTo: string;
   extra?: ReactNode;
 }) {
-  const pct = total ? Math.round((correct / total) * 100) : 0;
+  // 100% only when nothing was missed: 199 of 200 rounds up to it.
+  const pct = correct === total && total ? 100 : Math.min(99, Math.round((correct / Math.max(1, total)) * 100));
   const message =
     pct === 100 ? 'Perfect score!' : pct >= 80 ? 'Great work!' : pct >= 60 ? 'Good progress.' : 'Keep practicing. Retry the ones you missed.';
   return (
@@ -179,17 +191,19 @@ export function ResultsPanel({
             {missed.map((m) => (
               <div key={m.id} className="p-4" data-testid="missed-item">
                 <p className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase">{m.promptLabel}</p>
-                <p className="mt-1 font-medium text-slate-900 dark:text-white">{m.prompt}</p>
+                <p dir="auto" className="mt-1 font-medium break-words whitespace-pre-line text-slate-900 dark:text-white">
+                  {m.prompt}
+                </p>
                 <p className="mt-2 flex items-start gap-2 text-sm text-danger-700 dark:text-danger-300">
                   <CircleX className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  <span>
+                  <span className="min-w-0 break-words whitespace-pre-line">
                     <span className="sr-only">Your answer: </span>
                     {m.given || <em>No answer</em>}
                   </span>
                 </p>
                 <p className="mt-1 flex items-start gap-2 text-sm text-success-700 dark:text-success-300">
                   <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  <span>
+                  <span className="min-w-0 break-words whitespace-pre-line">
                     <span className="sr-only">Correct answer: </span>
                     {m.correct}
                   </span>

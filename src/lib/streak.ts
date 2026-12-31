@@ -79,6 +79,9 @@ export function answersByDay(sessions: readonly StudySession[]): Map<string, num
   return out;
 }
 
+/** Midnight some days later. Where the clocks change at midnight, a day can start at 1:00. */
+const dayAfter = (date: number, days = 1): number => startOfDay(addDays(date, days));
+
 export function computeStreak(sessions: readonly StudySession[], dailyGoal: number, now = Date.now()): StreakState {
   const answers = answersByDay(sessions);
   const today = startOfDay(now);
@@ -101,7 +104,7 @@ export function computeStreak(sessions: readonly StudySession[], dailyGoal: numb
     first = Math.min(first, new Date(y, m - 1, d).getTime());
   }
 
-  for (let date = first; Number.isFinite(date) && date <= today; date = addDays(date, 1)) {
+  for (let date = first; Number.isFinite(date) && date <= today; date = dayAfter(date)) {
     const key = dayKey(date);
     if (answersOn(date) > 0) {
       if (run === 0) startedOn = date;
@@ -122,7 +125,7 @@ export function computeStreak(sessions: readonly StudySession[], dailyGoal: numb
       days.set(key, 'frozen');
       continue;
     }
-    const after = Array.from({ length: WIN_BACK_DAYS }, (_, i) => addDays(date, i + 1));
+    const after = Array.from({ length: WIN_BACK_DAYS }, (_, i) => dayAfter(date, i + 1));
     if (after.every((d) => d <= today && answersOn(d) >= goal)) {
       days.set(key, 'restored');
       continue;
@@ -137,7 +140,7 @@ export function computeStreak(sessions: readonly StudySession[], dailyGoal: numb
   let winBack: WinBack | null = null;
   if (lastBreak) {
     const offer = Array.from({ length: WIN_BACK_DAYS }, (_, i) => {
-      const date = addDays(lastBreak!.brokenOn, i + 1);
+      const date = dayAfter(lastBreak!.brokenOn, i + 1);
       const n = answersOn(date);
       return { date, answers: n, met: n >= goal };
     });
@@ -188,5 +191,5 @@ export function nextMilestone(current: number): number | null {
 
 /** Milliseconds until local midnight, when an unextended streak would need a freeze. */
 export function msUntilMidnight(now = Date.now()): number {
-  return addDays(startOfDay(now), 1) - now;
+  return dayAfter(startOfDay(now)) - now;
 }

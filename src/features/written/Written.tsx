@@ -16,6 +16,7 @@ import {
   QuestionHeader,
   ResultsPanel,
   useCardPool,
+  useStartAtTop,
   type CardPool,
   type MissedItem,
 } from '../study-shared/shared';
@@ -78,6 +79,8 @@ export default function Written({ cards, setIds, isReview, backTo }: StudyModePr
       });
     begin(qs);
   };
+
+  useStartAtTop(`${phase} ${index}`);
 
   const current = questions[index];
   const attempt = attempts[index];
@@ -180,7 +183,13 @@ export default function Written({ cards, setIds, isReview, backTo }: StudyModePr
       <QuestionHeader index={index} total={questions.length} correct={correctSoFar} answered={index} label={roundLabel} />
       <Panel className="p-6 sm:p-8" data-testid="written-question">
         <p className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase">{askingTerm ? 'Definition' : 'Term'}</p>
-        <p className={cn('mt-2 font-medium break-words text-slate-900 dark:text-white', prompt(current).length > 160 ? 'text-lg' : 'text-xl sm:text-2xl')}>
+        <p
+          dir="auto"
+          className={cn(
+            'mt-2 font-medium break-words whitespace-pre-line text-slate-900 dark:text-white',
+            prompt(current).length > 160 ? 'text-lg' : 'text-xl sm:text-2xl',
+          )}
+        >
           {prompt(current)}
         </p>
 
@@ -196,12 +205,15 @@ export default function Written({ cards, setIds, isReview, backTo }: StudyModePr
           </label>
           <textarea
             id="written-answer"
+            dir="auto"
             ref={inputRef}
             rows={askingTerm ? 1 : 3}
             value={attempt ? attempt.given : input}
             readOnly={Boolean(attempt)}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
+              // While a Japanese, Chinese or Korean word is being typed, Enter only picks it (Safari says so with 229).
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 if (!attempt) submit();
@@ -263,7 +275,7 @@ export default function Written({ cards, setIds, isReview, backTo }: StudyModePr
                       ? 'Not quite.'
                       : 'Here is the answer.'}
             </p>
-            <p className="mt-1.5">
+            <p className="mt-1.5 whitespace-pre-line">
               <span className="opacity-80">Answer: </span>
               <strong className="font-semibold">{answerText}</strong>
             </p>

@@ -10,7 +10,7 @@ import { cn, formatTimer, pluralize, shuffle } from '../../lib/utils';
 import { buildRounds } from '../../lib/matching';
 import { Badge, Panel, Segmented } from '../../components/ui/primitives';
 import { Button, buttonClass } from '../../components/ui/Button';
-import { PoolPicker, SetupRow, useCardPool, type CardPool } from '../study-shared/shared';
+import { PoolPicker, SetupRow, useCardPool, useStartAtTop, type CardPool } from '../study-shared/shared';
 import { StreakCelebration } from '../streak/StreakCelebration';
 
 interface Tile {
@@ -49,6 +49,10 @@ export default function Matching({ cards, setIds, isReview, backTo }: StudyModeP
   // Re-read when a round finishes, since finishing may have stored a new best.
   const bestTimes = useMemo(() => (bestKey ? readJSON<Record<string, number>>(bestKey, {}) : {}), [bestKey, phase]);
 
+  useStartAtTop(`${phase} ${roundIndex}`);
+
+  // Counted for real, because cards with the same answer need rounds of their own.
+  const roundCount = useMemo(() => buildRounds(chosenCards, pairs).length, [chosenCards, pairs]);
   const cardById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
   const round = rounds[roundIndex] ?? [];
 
@@ -83,11 +87,12 @@ export default function Matching({ cards, setIds, isReview, backTo }: StudyModeP
   };
 
   // Timer runs from the first selection until the last pair is matched.
+  const allMatched = matched.size === round.length;
   useEffect(() => {
-    if (phase !== 'playing' || startedAt === null) return;
+    if (phase !== 'playing' || startedAt === null || allMatched) return;
     const id = window.setInterval(() => setElapsed(Date.now() - startedAt), 100);
     return () => clearInterval(id);
-  }, [phase, startedAt]);
+  }, [phase, startedAt, allMatched]);
 
   const finishRound = (finalMs: number) => {
     setElapsed(finalMs);
@@ -152,7 +157,7 @@ export default function Matching({ cards, setIds, isReview, backTo }: StudyModeP
           {!isReview && (
             <PoolPicker value={poolChoice} onChange={setPoolChoice} allCount={cards.length} difficultCount={difficult.length} />
           )}
-          <SetupRow label="Pairs per round" hint={`${pluralize(chosenCards.length, 'card')} in ${Math.max(1, Math.ceil(chosenCards.length / pairs))} rounds`}>
+          <SetupRow label="Pairs per round" hint={`${pluralize(chosenCards.length, 'card')} in ${pluralize(Math.max(1, roundCount), 'round')}`}>
             <Segmented<string>
               label="Pairs per round"
               value={String(pairs)}
@@ -242,13 +247,14 @@ export default function Matching({ cards, setIds, isReview, backTo }: StudyModeP
       <button
         key={tile.key}
         type="button"
+        dir="auto"
         onClick={() => select(tile)}
         aria-pressed={isSelected}
         disabled={isMatched}
         data-testid={`match-${tile.side}`}
         data-card={tile.cardId}
         className={cn(
-          'w-full rounded-xl border-2 p-3 text-left text-sm break-words transition-all duration-300 sm:p-4 sm:text-base',
+          'w-full rounded-xl border-2 p-3 text-left text-sm break-words whitespace-pre-line transition-all duration-300 sm:p-4 sm:text-base',
           tile.side === 'term' ? 'font-medium' : 'text-slate-700 dark:text-slate-200',
           !isSelected && !isMatched && 'border-slate-200 bg-white hover:border-brand-300 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-brand-600',
           isSelected && !isWrong && 'border-brand-500 bg-brand-50 dark:bg-brand-500/15',

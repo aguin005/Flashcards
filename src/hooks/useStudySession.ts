@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import type { StudyMode, StudySession } from '../types';
 import { useAppData } from '../state/AppData';
-import { uid } from '../lib/utils';
+import { dayKey, uid } from '../lib/utils';
 
 /**
  * Records answers into card progress immediately and keeps an up-to-date
@@ -18,7 +18,8 @@ export function useStudySession(mode: StudyMode, setIds: string[], isReview: boo
       recordAnswer({ cardId: card.id, setId: card.setId, correct });
       const now = Date.now();
       let s = sessionRef.current;
-      if (!s) {
+      // A new day starts a new record: streaks and the daily goal count a session on the day it started.
+      if (!s || dayKey(s.startedAt) !== dayKey(now)) {
         seenRef.current = new Set();
         s = {
           id: uid('ss'),

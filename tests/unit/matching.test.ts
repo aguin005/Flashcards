@@ -30,6 +30,11 @@ describe('matching rounds', () => {
     }
   });
 
+  it('puts cards made only of symbols in one round', () => {
+    const symbols = makeCards([['≤', 'at most'], ['≥', 'at least'], ['≠', 'not equal to'], ['∞', 'infinity']]);
+    expect(buildRounds(symbols, 4, seededRng(1)).map((r) => r.length)).toEqual([4]);
+  });
+
   it('does about four times the work for four times the cards', () => {
     const reads = (n: number) => countReads(n, (set) => buildRounds(set, 6, seededRng(1)));
     expect(reads(400)).toBeLessThan(6 * reads(100));
