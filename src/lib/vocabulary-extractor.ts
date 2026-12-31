@@ -662,7 +662,8 @@ function makeEntry(
 
 export function splitSentences(text: string): string[] {
   return text
-    .split(/(?<=[.!?])\s+(?=["“(]?[\p{Lu}\d])/u)
+    .replace(/([.!?])\s+(?=["“(]?[\p{Lu}\d])/gu, '$1\u0000')
+    .split('\u0000')
     .map((s) => s.trim())
     .filter(Boolean);
 }
