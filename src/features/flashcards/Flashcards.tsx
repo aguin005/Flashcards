@@ -77,9 +77,9 @@ function Face({
       <div className="flex items-start justify-between">
         <span className="card-side text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase">{isTerm ? 'Term' : 'Definition'}</span>
         {onStar ? (
-          <StarButton starred={starred} label={card.term} onToggle={onStar} className="-mt-2 -mr-2" />
+          <StarButton starred={starred} label={card.term} onToggle={onStar} className="card-star -mt-2 -mr-2" />
         ) : (
-          <span className={cn('-mt-2 -mr-2 inline-flex size-11 items-center justify-center sm:size-9', starred ? 'text-warning-500' : 'text-slate-500 dark:text-slate-400')}>
+          <span className={cn('card-star -mt-2 -mr-2 inline-flex size-11 items-center justify-center sm:size-9', starred ? 'text-warning-500' : 'text-slate-500 dark:text-slate-400')}>
             <Star className={cn('size-5', starred && 'fill-current')} />
           </span>
         )}

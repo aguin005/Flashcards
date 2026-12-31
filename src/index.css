@@ -267,6 +267,9 @@
   .flip-scene .card-side {
     opacity: calc(1 - 3 * var(--yes, 0));
   }
+  .card-star {
+    opacity: calc(1 - 3 * var(--no, 0));
+  }
 
   /* A number rolling over to its new value; the old one is drawn by ::before, so it is never read out. */
   .roll {
