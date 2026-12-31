@@ -34,6 +34,20 @@ describe('export and import', () => {
     expect(parsed.skippedCards).toBe(1);
   });
 
+  it('keeps very long text, numbers and cards that share an id', () => {
+    const long = 'word '.repeat(4000).trim();
+    const cards = [
+      { id: '1', term: 'long', definition: long },
+      { id: '1', term: 1945, definition: 'end of the war' },
+    ];
+    const [read] = parseImportText(JSON.stringify({ title: 'Mixed', cards })).sets;
+    expect(read.cards.map((c) => [c.term, c.definition])).toEqual([
+      ['long', long],
+      ['1945', 'end of the war'],
+    ]);
+    expect(new Set(read.cards.map((c) => c.id)).size).toBe(2);
+  });
+
   it('rejects invalid files with a clear message', () => {
     expect(() => parseImportText('not json')).toThrow(ImportError);
     expect(() => parseImportText('{"hello": 1}')).toThrow(/No study sets/);

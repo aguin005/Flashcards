@@ -168,6 +168,10 @@ export function initDb(): Promise<{ persistent: boolean }> {
             // Another tab wants to upgrade; close so it can proceed.
             db.close();
           },
+          terminated() {
+            // The browser dropped the connection. Open a new one for the next save instead of failing until a reload.
+            initPromise = null;
+          },
         });
         backend = new IdbBackend(db);
         persistent = true;
@@ -196,16 +200,39 @@ async function run<T>(action: string, fn: (be: Backend) => Promise<T>): Promise<
   }
 }
 
+/** Tells other open tabs that sets, progress or history changed here, so they do not write their old copy over it. */
+const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('recall-study');
+let changes = 0;
+
+async function change<T>(action: string, stores: StoreName[], fn: (be: Backend) => Promise<T>): Promise<T> {
+  changes++;
+  const result = await run(action, fn);
+  if (stores.some((s) => s === 'sets' || s === 'progress' || s === 'sessions')) channel?.postMessage('changed');
+  return result;
+}
+
+/** Calls back when another tab changed the library. Returns a function that stops it. */
+export function onOtherTabChange(callback: () => void): () => void {
+  channel?.addEventListener('message', callback);
+  return () => channel?.removeEventListener('message', callback);
+}
+
 export const db = {
+  /** Goes up with every change made by this tab. */
+  changes: () => changes,
   getAll: <K extends StoreName>(store: K) => run(`read ${store}`, (be) => be.getAll(store)),
   get: <K extends StoreName>(store: K, key: string) => run(`read ${store}`, (be) => be.get(store, key)),
-  put: <K extends StoreName>(store: K, value: StoreTypes[K]) => run(`save ${store}`, (be) => be.putMany(store, [value])),
+  put: <K extends StoreName>(store: K, value: StoreTypes[K]) =>
+    change(`save ${store}`, [store], (be) => be.putMany(store, [value])),
   putMany: <K extends StoreName>(store: K, values: StoreTypes[K][]) =>
-    run(`save ${store}`, (be) => be.putMany(store, values)),
-  putAll: (rows: Rows, { clearFirst }: { clearFirst: boolean }) => run('save your data', (be) => be.putAll(rows, clearFirst)),
-  delete: (store: StoreName, key: string) => run(`delete from ${store}`, (be) => be.deleteMany(store, [key])),
-  deleteMany: (store: StoreName, keys: string[]) => run(`delete from ${store}`, (be) => be.deleteMany(store, keys)),
-  clear: (store: StoreName) => run(`clear ${store}`, (be) => be.clear(store)),
+    change(`save ${store}`, [store], (be) => be.putMany(store, values)),
+  putAll: (rows: Rows, { clearFirst }: { clearFirst: boolean }) =>
+    change('save your data', Object.keys(rows) as StoreName[], (be) => be.putAll(rows, clearFirst)),
+  delete: (store: StoreName, key: string) =>
+    change(`delete from ${store}`, [store], (be) => be.deleteMany(store, [key])),
+  deleteMany: (store: StoreName, keys: string[]) =>
+    change(`delete from ${store}`, [store], (be) => be.deleteMany(store, keys)),
+  clear: (store: StoreName) => change(`clear ${store}`, [store], (be) => be.clear(store)),
   async clearAll() {
     for (const s of Object.keys(KEY_PATHS) as StoreName[]) await db.clear(s);
   },

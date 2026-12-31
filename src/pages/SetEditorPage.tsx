@@ -1,9 +1,10 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, ClipboardPaste, Plus, Save, Trash, TriangleAlert } from 'lucide-react';
-import { useAppData } from '../state/AppData';
+import { editorDraftKey, useAppData } from '../state/AppData';
 import type { Card, StudySet } from '../types';
 import { cn, errorMessage, pluralize, uid } from '../lib/utils';
+import { readJSON, removeKey, writeJSON } from '../lib/storage';
 import { extractFromPlainText } from '../lib/vocabulary-extractor';
 import { Button, buttonClass } from '../components/ui/Button';
 import { AutoTextarea } from '../components/ui/AutoTextarea';
@@ -47,24 +48,48 @@ function cardToRow(c: Card): Row {
   };
 }
 
+/** Unsaved edits, kept in localStorage: leaving the page or a phone reloading the tab must not lose them. */
+interface Draft {
+  /** updatedAt of the set the edits belong to. Edits to an older version are not brought back. */
+  base?: number;
+  title: string;
+  subject: string;
+  description: string;
+  rows: Row[];
+}
+
+function readDraft(key: string, base: number | undefined): Draft | null {
+  const draft = readJSON<Draft | null>(key, null);
+  return draft && draft.base === base && Array.isArray(draft.rows) ? draft : null;
+}
+
+/** A new form for each set, so the fields of one set can never be saved into another. */
 export default function SetEditorPage() {
   const { setId } = useParams();
+  return <SetEditor key={setId ?? 'new'} setId={setId} />;
+}
+
+function SetEditor({ setId }: { setId?: string }) {
   const isNew = !setId;
   const navigate = useNavigate();
   const { toast } = useToast();
   const { sets, saveSet, createSet } = useAppData();
   const existing = setId ? sets.find((s) => s.id === setId) : undefined;
 
-  const [title, setTitle] = useState(existing?.title ?? '');
-  const [subject, setSubject] = useState(existing?.subject ?? '');
-  const [description, setDescription] = useState(existing?.description ?? '');
-  const [rows, setRows] = useState<Row[]>(() =>
-    existing ? existing.cards.map(cardToRow) : [emptyRow(), emptyRow(), emptyRow()],
+  const draftKey = editorDraftKey(setId);
+  const [base] = useState(existing?.updatedAt);
+  const [kept] = useState(() => (isNew || existing ? readDraft(draftKey, base) : null));
+  const start = kept ?? existing;
+  const [title, setTitle] = useState(start?.title ?? '');
+  const [subject, setSubject] = useState(start?.subject ?? '');
+  const [description, setDescription] = useState(start?.description ?? '');
+  const [rows, setRows] = useState<Row[]>(
+    () => kept?.rows ?? existing?.cards.map(cardToRow) ?? [emptyRow(), emptyRow(), emptyRow()],
   );
   const [errors, setErrors] = useState<string[]>([]);
   const [invalidKeys, setInvalidKeys] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(kept !== null);
   const [pasteOpen, setPasteOpen] = useState(false);
 
   useEffect(() => {
@@ -73,6 +98,41 @@ export default function SetEditorPage() {
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [dirty]);
+
+  const unsaved = useRef<Draft | null>(null);
+  const keepDraft = useCallback(() => {
+    if (unsaved.current) writeJSON(draftKey, unsaved.current);
+  }, [draftKey]);
+  const dropDraft = () => {
+    unsaved.current = null;
+    removeKey(draftKey);
+    setDirty(false);
+  };
+  useEffect(() => {
+    if (!dirty) return;
+    const typed = Boolean(title.trim() || subject.trim() || description.trim() || rows.some((r) => r.term.trim() || r.definition.trim()));
+    if (isNew && !typed) {
+      unsaved.current = null;
+      removeKey(draftKey);
+      return;
+    }
+    unsaved.current = { base, title, subject, description, rows };
+    const t = setTimeout(keepDraft, 400);
+    return () => clearTimeout(t);
+  }, [dirty, isNew, base, title, subject, description, rows, draftKey, keepDraft]);
+  useEffect(() => {
+    const onVisibility = () => document.visibilityState === 'hidden' && keepDraft();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', keepDraft);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', keepDraft);
+      keepDraft();
+    };
+  }, [keepDraft]);
+  useEffect(() => {
+    if (kept) toast({ title: 'Your unsaved changes are back', description: 'Save to keep them, or Cancel to drop them.' });
+  }, [kept, toast]);
 
   const updateRow = useCallback((key: string, patch: Partial<Row>) => {
     setDirty(true);
@@ -105,13 +165,22 @@ export default function SetEditorPage() {
     const problems: string[] = [];
     const bad = new Set<string>();
     if (!title.trim()) problems.push('Add a title.');
-    const filled = rows.filter((r) => r.term.trim() || r.definition.trim());
+    const filled = rows.filter((r) => r.term.trim() || r.definition.trim() || r.example.trim());
     for (const r of filled) if (!r.term.trim() || !r.definition.trim()) bad.add(r.key);
     if (bad.size) problems.push(`${pluralize(bad.size, 'card is', 'cards are')} missing a term or a definition.`);
     if (filled.length === 0) problems.push('Add at least one card with a term and a definition.');
     setErrors(problems);
     setInvalidKeys(bad);
-    if (problems.length) return;
+    if (problems.length) {
+      // The list of problems is below the last card, so say it here too and go to the first gap.
+      toast({ kind: 'error', title: 'Not saved yet', description: problems.join(' ') });
+      const gap = rows.find((r) => bad.has(r.key)) ?? rows[0];
+      const id = !title.trim() ? 'title' : gap && `${gap.term.trim() ? 'def' : 'term'}-${gap.key}`;
+      const field = id ? document.getElementById(id) : null;
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ block: 'center' });
+      return;
+    }
 
     const now = Date.now();
     const cards: Card[] = filled.map((r, i) => {
@@ -144,7 +213,7 @@ export default function SetEditorPage() {
           cards,
         };
         await saveSet(updated);
-        setDirty(false);
+        dropDraft();
         toast({ kind: 'success', title: 'Changes saved' });
         navigate(`/sets/${existing.id}`);
       } else {
@@ -154,7 +223,7 @@ export default function SetEditorPage() {
           description,
           cards: cards.map(({ id: _id, createdAt: _c, ...rest }) => rest),
         });
-        setDirty(false);
+        dropDraft();
         toast({ kind: 'success', title: 'Study set created' });
         navigate(`/sets/${created.id}`);
       }
@@ -173,13 +242,13 @@ export default function SetEditorPage() {
         to={backTo}
         className="mb-2 -ml-2.5 inline-flex items-center gap-1.5 rounded-lg py-2 pr-3 pl-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
       >
-        <ArrowLeft className="size-4" /> {existing ? existing.title : 'My Study Sets'}
+        <ArrowLeft className="size-4 shrink-0" /> {existing ? existing.title : 'My Study Sets'}
       </Link>
       <PageHeader
         title={isNew ? 'Create a study set' : 'Edit study set'}
         actions={
           <>
-            <Link to={backTo} className={buttonClass('secondary')}>
+            <Link to={backTo} onClick={dropDraft} className={buttonClass('secondary')}>
               Cancel
             </Link>
             <Button onClick={save} loading={saving} icon={<Save className="size-4" />} data-testid="save-editor">
@@ -222,9 +291,8 @@ export default function SetEditorPage() {
           <Label htmlFor="description" hint="(optional)">
             Description
           </Label>
-          <Textarea
+          <AutoTextarea
             id="description"
-            rows={1}
             value={description}
             onChange={(e) => {
               setDirty(true);
@@ -268,7 +336,7 @@ export default function SetEditorPage() {
       )}
 
       <div className="mt-6 flex justify-end gap-2">
-        <Link to={backTo} className={buttonClass('secondary')}>
+        <Link to={backTo} onClick={dropDraft} className={buttonClass('secondary')}>
           Cancel
         </Link>
         <Button onClick={save} loading={saving} icon={<Save className="size-4" />}>

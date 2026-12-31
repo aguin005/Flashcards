@@ -53,7 +53,10 @@ export function buildSetsExport(sets: StudySet[], progress: CardProgress[] = [])
 
 // ---------- Validation ----------
 
-const str = (v: unknown, max = 5000): string => (typeof v === 'string' ? v.slice(0, max) : '');
+/** Far above anything typed by hand; it only keeps a broken file from filling the storage. */
+const MAX_TEXT = 100_000;
+const str = (v: unknown, max = MAX_TEXT): string =>
+  typeof v === 'string' ? v.slice(0, max) : typeof v === 'number' ? String(v) : '';
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -84,11 +87,16 @@ function sanitizeSet(raw: unknown, now: number): { set: StudySet; skipped: numbe
   if (!isObj(raw)) return null;
   const rawCards = Array.isArray(raw.cards) ? raw.cards : [];
   const cards = rawCards.map((c) => sanitizeCard(c, now)).filter((c): c is Card => c !== null);
-  const title = str(raw.title, 200).trim() || 'Imported set';
+  const seen = new Set<string>();
+  for (const card of cards) {
+    if (seen.has(card.id)) card.id = uid('c');
+    seen.add(card.id);
+  }
+  const title = str(raw.title, 300).trim() || 'Imported set';
   const set: StudySet = {
     id: str(raw.id, 100) || uid('s'),
     title,
-    description: str(raw.description, 2000),
+    description: str(raw.description),
     cards,
     createdAt: num(raw.createdAt) ?? now,
     updatedAt: num(raw.updatedAt) ?? now,

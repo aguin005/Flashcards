@@ -148,6 +148,7 @@ tap the **≡** menu, then **Add page to → Home screen**.
 
 **Study sets**
 - Create, edit, rename, duplicate, and delete sets; add and delete cards; paste terms (tab, colon, or dash separated).
+- Unsaved edits are kept when you leave the editor or the page reloads, until you save or cancel.
 - **Copy terms** copies a whole set to the clipboard as tab-separated lines, ready to paste into a spreadsheet, Quizlet, Anki, or the Paste text tab.
 - Title, class or subject, description, optional examples, accepted alternate answers, source page, and starred status per card.
 - Search within a set; filter starred or difficult cards; sort A to Z, weakest first, or shuffled.

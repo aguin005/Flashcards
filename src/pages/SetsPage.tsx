@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { ClipboardPaste, FileUp, Library, Plus, Search, Upload } from 'lucide-react';
 import { useAppData } from '../state/AppData';
 import { searchSets } from '../lib/search';
@@ -18,7 +18,15 @@ export default function SetsPage() {
   const { sets, progress, importData } = useAppData();
   const { toast } = useToast();
   const [params, setParams] = useSearchParams();
-  const query = params.get('q') ?? '';
+  const urlQuery = params.get('q') ?? '';
+  // The box keeps its own text: the address follows a moment later, and a box that waits for it loses letters.
+  const [query, setQuery] = useState(urlQuery);
+  const { key: locationKey } = useLocation();
+  const navigationType = useNavigationType();
+  useEffect(() => {
+    // Typing replaces the address. Anything else (a search from the top bar, the back button) sets the box.
+    if (navigationType !== 'REPLACE') setQuery(urlQuery);
+  }, [locationKey, navigationType, urlQuery]);
   const [sort, setSort] = useState<Sort>('updated');
   const [importing, setImporting] = useState(false);
 
@@ -27,7 +35,7 @@ export default function SetsPage() {
   const results = useMemo(() => {
     const list = searchSets(sets, query);
     const sorted = [...list];
-    if (sort === 'title') sorted.sort((a, b) => a.set.title.localeCompare(b.set.title));
+    if (sort === 'title') sorted.sort((a, b) => a.set.title.localeCompare(b.set.title, undefined, { numeric: true }));
     if (sort === 'cards') sorted.sort((a, b) => b.set.cards.length - a.set.cards.length);
     if (sort === 'studied') sorted.sort((a, b) => (lastStudied.get(b.set.id) ?? 0) - (lastStudied.get(a.set.id) ?? 0));
     if (sort === 'updated' && !query) sorted.sort((a, b) => b.set.updatedAt - a.set.updatedAt);
@@ -108,6 +116,7 @@ export default function SetsPage() {
                 type="search"
                 value={query}
                 onChange={(e) => {
+                  setQuery(e.target.value);
                   const next = new URLSearchParams(params);
                   if (e.target.value) next.set('q', e.target.value);
                   else next.delete('q');

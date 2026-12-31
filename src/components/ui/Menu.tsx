@@ -34,7 +34,10 @@ export function Menu({
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      // The focused item is about to go, so hand the focus back to the button.
+      if (rootRef.current?.contains(document.activeElement)) rootRef.current.querySelector('button')?.focus();
+      setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AnswerRecord, Card, CardProgress, StudySession, StudySet } from '../types';
-import { db, initDb } from '../lib/db';
+import { db, initDb, onOtherTabChange } from '../lib/db';
 import { applyReview } from '../lib/spaced-repetition';
 import type { ProgressMap } from '../lib/stats';
 import { remapSetIds, type ParsedImport } from '../lib/export';
@@ -47,6 +47,8 @@ export function useAppData(): AppDataValue {
 }
 
 export const flashcardStateKey = (setId: string) => `${LS_PREFIX}fc:${setId}`;
+/** Unsaved edits of a set, or of a new one. */
+export const editorDraftKey = (setId = 'new') => `${LS_PREFIX}edit:${setId}`;
 export const matchBestKey = (setId: string) => `${LS_PREFIX}match:${setId}`;
 
 function sortSets(sets: StudySet[]): StudySet[] {
@@ -85,7 +87,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     try {
       const { persistent: p } = await initDb();
       setPersistent(p);
-      const [s, pr, se] = await Promise.all([db.getAll('sets'), db.getAll('progress'), db.getAll('sessions')]);
+      let before: number;
+      let rows: [StudySet[], CardProgress[], StudySession[]];
+      do {
+        // Read again if this tab saved something meanwhile, so an answer just given is not undone on screen.
+        before = db.changes();
+        rows = await Promise.all([db.getAll('sets'), db.getAll('progress'), db.getAll('sessions')]);
+      } while (before !== db.changes());
+      const [s, pr, se] = rows;
       setSets(sortSets(s));
       setProgress(Object.fromEntries(pr.map((x) => [x.cardId, x])));
       setSessions(se.sort((a, b) => a.startedAt - b.startedAt));
@@ -99,6 +108,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void load();
+    // Several saves can belong to one action, so wait for the last of them.
+    let timer: ReturnType<typeof setTimeout>;
+    const stop = onOtherTabChange(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void load(), 50);
+    });
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
   }, [load]);
 
   const getSet = useCallback((id: string) => setsRef.current.find((s) => s.id === id), []);
@@ -160,14 +179,15 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     await db.deleteMany('sessions', toDelete);
     await db.putMany('sessions', toUpdate);
 
-    // Remove the PDF import draft and stored PDF this set came from.
+    // Remove the PDF import draft and stored PDF this set came from, unless another set was made from them too.
     const importId = set?.source?.importId;
-    if (importId) {
+    if (importId && !setsRef.current.some((s) => s.id !== id && s.source?.importId === importId)) {
       await db.delete('imports', importId);
       await db.delete('files', importId);
     }
     removeKey(flashcardStateKey(id));
     removeKey(matchBestKey(id));
+    removeKey(editorDraftKey(id));
 
     setSets((list) => list.filter((s) => s.id !== id));
     setProgress((prev) => {
@@ -248,23 +268,30 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const importData = useCallback(
     async (parsed: ParsedImport, mode: ImportMode) => {
-      const existingSetIds = new Set(mode === 'replace' ? [] : setsRef.current.map((s) => s.id));
-      const existingCardIds = new Set(
-        mode === 'replace' ? [] : setsRef.current.flatMap((s) => s.cards.map((c) => c.id)),
-      );
+      const current = new Map(setsRef.current.map((s) => [s.id, s]));
+      const fileSetIds = new Set(parsed.sets.map((s) => s.id));
+      const usedSetIds = new Set(mode === 'copy' ? current.keys() : []);
+      /** Which set each card id belongs to, here and in the part of the file already read. */
+      const cardOwner = new Map(mode === 'replace' ? [] : setsRef.current.flatMap((s) => s.cards.map((c) => [c.id, s.id] as const)));
       const setsToSave: StudySet[] = [];
       const progressToSave: CardProgress[] = [];
       for (const set of parsed.sets) {
         const cardIds = new Set(set.cards.map((c) => c.id));
-        const setProgress = parsed.progress.filter((p) => cardIds.has(p.cardId));
-        const collides =
-          existingSetIds.has(set.id) || set.cards.some((c) => existingCardIds.has(c.id));
-        if (mode === 'copy' && collides) {
+        const setProgress = parsed.progress.filter(
+          (p) => cardIds.has(p.cardId) && (p.setId === set.id || !fileSetIds.has(p.setId)),
+        );
+        // A file can also repeat ids itself. Without new ones, the later set would replace the earlier one.
+        const collides = usedSetIds.has(set.id) || set.cards.some((c) => (cardOwner.get(c.id) ?? set.id) !== set.id);
+        usedSetIds.add(set.id);
+        set.cards.forEach((c) => cardOwner.set(c.id, set.id));
+        if (collides) {
           const remapped = remapSetIds(set, setProgress);
           setsToSave.push(remapped.set);
           progressToSave.push(...remapped.progress);
         } else {
-          setsToSave.push(set);
+          // Files leave out the link to the stored PDF, which is still in this browser.
+          const source = current.get(set.id)?.source;
+          setsToSave.push(source?.importId ? { ...set, source } : set);
           progressToSave.push(...setProgress.map((p) => ({ ...p, setId: set.id })));
         }
       }
