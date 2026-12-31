@@ -38,6 +38,13 @@ describe('paste parser', () => {
     ]);
   });
 
+  it('auto-detect reads a short list with one line that is not a pair', () => {
+    expect(pairs('Unit 3\nteacher: profesor\nhe: él', 'auto')).toEqual([
+      ['teacher', 'profesor', ''],
+      ['he', 'él', ''],
+    ]);
+  });
+
   it('auto-detect still skips labels in running notes', () => {
     const notes = 'Note: read this again\nCells are small.\nThey divide often and grow.\nOsmosis: diffusion of water.';
     expect(pairs(notes, 'auto')).toEqual([['Osmosis', 'diffusion of water.', '']]);

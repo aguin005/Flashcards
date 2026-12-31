@@ -624,7 +624,7 @@ function RecentImports({
               ) : (
                 <FileText className="size-5 shrink-0 text-slate-400" aria-hidden />
               )}
-              <div className="min-w-0 flex-1">
+              <div className="min-w-40 flex-1">
                 <p className="truncate text-sm font-medium text-slate-900 dark:text-white">{imp.fileName}</p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {imp.kind === 'text' ? 'Text' : pluralize(imp.pageCount, 'page')} ·{' '}
@@ -633,7 +633,9 @@ function RecentImports({
                 </p>
               </div>
               {savedTitle ? (
-                <Badge tone="green">Saved to “{savedTitle}”</Badge>
+                <Badge tone="green" className="max-w-full">
+                  <span className="truncate">Saved to “{savedTitle}”</span>
+                </Badge>
               ) : imp.savedSetId ? (
                 <Badge tone="slate">Set deleted</Badge>
               ) : (

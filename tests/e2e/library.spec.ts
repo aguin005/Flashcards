@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { Card, StudySet } from '../../src/types';
-import { expect, fixture, importPdf, seed, test } from './helpers';
+import { expect, fixture, importPdf, overflowingElements, seed, test } from './helpers';
 
 const makeSet = (id: string, title: string, pairs: [string, string][], more: Partial<Card> = {}): StudySet => ({
   id,
@@ -268,6 +268,25 @@ test.describe('Small things in the library', () => {
     expect(await terms.allTextContents()).toEqual(order);
     await page.getByRole('button', { name: 'Reshuffle' }).click();
     await expect.poll(() => terms.allTextContents()).not.toEqual(order);
+  });
+
+  test('recent imports leave room for the file name on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await importPdf(page);
+    const title = 'The comparative anatomy of vertebrates and their ancestors, part two of three';
+    await page.goto('#/upload');
+    const name = page.getByRole('main').getByText('vocab-notes.pdf');
+    const wide = async () => expect((await name.boundingBox())!.width).toBeGreaterThan(120);
+    await expect(name).toBeVisible();
+    await wide();
+    await page.getByRole('link', { name: 'Continue review' }).click();
+    await page.locator('#set-title').fill(title);
+    await page.getByTestId('save-set').click();
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await page.goto('#/upload');
+    await expect(page.getByText(`Saved to “${title}”`)).toBeVisible();
+    await wide();
+    expect(await overflowingElements(page)).toEqual([]);
   });
 
   test('an action that cannot be saved says so', async ({ page }) => {

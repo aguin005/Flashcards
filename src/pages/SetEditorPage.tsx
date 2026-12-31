@@ -242,7 +242,7 @@ function SetEditor({ setId }: { setId?: string }) {
         to={backTo}
         className="mb-2 -ml-2.5 inline-flex items-center gap-1.5 rounded-lg py-2 pr-3 pl-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
       >
-        <ArrowLeft className="size-4" /> {existing ? existing.title : 'My Study Sets'}
+        <ArrowLeft className="size-4 shrink-0" /> {existing ? existing.title : 'My Study Sets'}
       </Link>
       <PageHeader
         title={isNew ? 'Create a study set' : 'Edit study set'}
@@ -291,9 +291,8 @@ function SetEditor({ setId }: { setId?: string }) {
           <Label htmlFor="description" hint="(optional)">
             Description
           </Label>
-          <Textarea
+          <AutoTextarea
             id="description"
-            rows={1}
             value={description}
             onChange={(e) => {
               setDirty(true);

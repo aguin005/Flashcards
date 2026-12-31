@@ -804,7 +804,7 @@ function readRows(rows: string[]): ExtractedEntry[] | null {
 export function extractPlainText(text: string): ExtractionResult {
   const rawLines = text.replace(/\r\n?/g, '\n').split('\n');
   const filled = rawLines.filter((raw) => raw.trim());
-  const inList = filled.length > 1 && filled.filter((raw) => PAIR_LINE.test(raw.trim())).length >= filled.length * 0.8;
+  const inList = filled.length > 1 && filled.filter((raw) => PAIR_LINE.test(raw.trim())).length * 3 >= filled.length * 2;
   const lines: TextLine[] = [];
   let y = 10_000;
   for (const raw of rawLines) {

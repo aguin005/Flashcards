@@ -15,9 +15,10 @@ import type { ExtractedEntry, PdfImport } from '../types';
 import { getImport, openStoredPdf, saveImport } from '../lib/imports';
 import { cn, normalizeText, errorMessage, pluralize, termKey, uid } from '../lib/utils';
 import { useAppData } from '../state/AppData';
+import { AutoTextarea } from '../components/ui/AutoTextarea';
 import { Button, buttonClass } from '../components/ui/Button';
 import { Glass, GlassButton } from '../components/glass/Glass';
-import { Badge, EmptyState, Input, Label, PageHeader, Panel, Segmented, Select, Spinner, Textarea } from '../components/ui/primitives';
+import { Badge, EmptyState, Input, Label, PageHeader, Panel, Segmented, Select, Spinner } from '../components/ui/primitives';
 import { useConfirm, useToast } from '../components/ui/feedback';
 import { EntryRow } from '../features/pdf-import/EntryRow';
 
@@ -553,7 +554,7 @@ export default function ImportReviewPage() {
                 <Label htmlFor="set-desc" hint="(optional)">
                   Description
                 </Label>
-                <Textarea id="set-desc" rows={1} value={description} onChange={editForm(setDescription)} />
+                <AutoTextarea id="set-desc" value={description} onChange={editForm(setDescription)} />
               </div>
             </>
           )}
