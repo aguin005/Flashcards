@@ -35,7 +35,7 @@ export default function SetsPage() {
   const results = useMemo(() => {
     const list = searchSets(sets, query);
     const sorted = [...list];
-    if (sort === 'title') sorted.sort((a, b) => a.set.title.localeCompare(b.set.title));
+    if (sort === 'title') sorted.sort((a, b) => a.set.title.localeCompare(b.set.title, undefined, { numeric: true }));
     if (sort === 'cards') sorted.sort((a, b) => b.set.cards.length - a.set.cards.length);
     if (sort === 'studied') sorted.sort((a, b) => (lastStudied.get(b.set.id) ?? 0) - (lastStudied.get(a.set.id) ?? 0));
     if (sort === 'updated' && !query) sorted.sort((a, b) => b.set.updatedAt - a.set.updatedAt);

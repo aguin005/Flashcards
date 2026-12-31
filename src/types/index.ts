@@ -170,6 +170,8 @@ export interface PdfImport {
   hasFile: boolean;
   usedOcr?: boolean;
   savedSetId?: ID;
+  /** The "Save as a study set" fields as last typed. Missing until one of them is changed. */
+  form?: { title: string; subject: string; description: string; destination: string };
 }
 
 export interface StoredFile {

@@ -91,8 +91,10 @@ export default function ImportReviewPage() {
         setRecord(r ?? null);
         if (r) {
           setEntries(r.entries);
-          setTitle(titleFromFileName(r.fileName));
-          setDescription(r.fileName === PASTED_NAME ? 'Made from pasted text' : `Imported from ${r.fileName}`);
+          setTitle(r.form?.title ?? titleFromFileName(r.fileName));
+          setSubject(r.form?.subject ?? '');
+          setDescription(r.form?.description ?? (r.fileName === PASTED_NAME ? 'Made from pasted text' : `Imported from ${r.fileName}`));
+          setDestination(r.form?.destination ?? 'new');
         }
       })
       .catch(() => alive && setRecord(null));
@@ -115,14 +117,22 @@ export default function ImportReviewPage() {
       });
   }, [toast]);
 
+  // A set that was deleted since cannot be the destination.
+  const target = sets.some((s) => s.id === destination) ? destination : 'new';
+  const form = useMemo(() => ({ title, subject, description, destination: target }), [title, subject, description, target]);
+  const editForm = (set: (value: string) => void) => (e: { target: { value: string } }) => {
+    dirty.current = true;
+    set(e.target.value);
+  };
+
   // Autosave edits to the draft so a refresh never loses review work.
   useEffect(() => {
     if (!record || !dirty.current) return;
     setDraftStatus('saving');
-    pending.current = { ...record, entries };
+    pending.current = { ...record, entries, form };
     const t = setTimeout(flush, 500);
     return () => clearTimeout(t);
-  }, [entries, record, flush]);
+  }, [entries, form, record, flush]);
 
   // importId is a dependency so that moving straight to another draft writes this one first.
   useEffect(() => {
@@ -267,7 +277,7 @@ export default function ImportReviewPage() {
       setFilter('incomplete');
       return;
     }
-    if (destination === 'new' && !title.trim()) {
+    if (target === 'new' && !title.trim()) {
       showValidation('Give the new study set a title.');
       return;
     }
@@ -281,7 +291,7 @@ export default function ImportReviewPage() {
         starred: false,
       }));
       let setId: string;
-      if (destination === 'new') {
+      if (target === 'new') {
         const set = await createSet({
           title,
           subject,
@@ -296,18 +306,18 @@ export default function ImportReviewPage() {
         });
         setId = set.id;
       } else {
-        const target = sets.find((s) => s.id === destination);
-        if (!target) throw new Error('That study set no longer exists.');
+        const existing = sets.find((s) => s.id === target);
+        if (!existing) throw new Error('That study set no longer exists.');
         const now = Date.now();
         await saveSet({
-          ...target,
-          cards: [...target.cards, ...cards.map((c, i) => ({ ...c, id: uid('c'), createdAt: now + i }))],
+          ...existing,
+          cards: [...existing.cards, ...cards.map((c, i) => ({ ...c, id: uid('c'), createdAt: now + i }))],
         });
-        setId = target.id;
+        setId = existing.id;
       }
       // Or leaving for the new set would write the draft again without savedSetId.
       pending.current = null;
-      await saveImport({ ...record, entries, savedSetId: setId });
+      await saveImport({ ...record, entries, form: { ...form, destination: 'new' }, savedSetId: setId });
       toast({ kind: 'success', title: `Saved ${pluralize(cards.length, 'card')}` });
       navigate(`/sets/${setId}`);
     } catch (err) {
@@ -512,7 +522,7 @@ export default function ImportReviewPage() {
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <div>
             <Label htmlFor="dest">Destination</Label>
-            <Select id="dest" value={destination} onChange={(e) => setDestination(e.target.value)}>
+            <Select id="dest" value={target} onChange={editForm(setDestination)}>
               <option value="new">New study set</option>
               {sets.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -521,11 +531,11 @@ export default function ImportReviewPage() {
               ))}
             </Select>
           </div>
-          {destination === 'new' && (
+          {target === 'new' && (
             <>
               <div>
                 <Label htmlFor="set-title">Title</Label>
-                <Input id="set-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
+                <Input id="set-title" value={title} onChange={editForm(setTitle)} maxLength={200} />
               </div>
               <div>
                 <Label htmlFor="set-subject" hint="(optional)">
@@ -534,7 +544,7 @@ export default function ImportReviewPage() {
                 <Input
                   id="set-subject"
                   value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
+                  onChange={editForm(setSubject)}
                   placeholder="e.g. BIO 101"
                   maxLength={100}
                 />
@@ -543,7 +553,7 @@ export default function ImportReviewPage() {
                 <Label htmlFor="set-desc" hint="(optional)">
                   Description
                 </Label>
-                <Textarea id="set-desc" rows={1} value={description} onChange={(e) => setDescription(e.target.value)} />
+                <Textarea id="set-desc" rows={1} value={description} onChange={editForm(setDescription)} />
               </div>
             </>
           )}
@@ -555,7 +565,7 @@ export default function ImportReviewPage() {
         )}
         <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
           <span className="text-sm text-slate-500 dark:text-slate-400">
-            {pluralize(selected.length, 'card')} will be {destination === 'new' ? 'saved' : 'added'}
+            {pluralize(selected.length, 'card')} will be {target === 'new' ? 'saved' : 'added'}
           </span>
           <Button onClick={save} loading={saving} icon={<Save className="size-4" />} data-testid="save-set">
             Save {pluralize(selected.length, 'card')}

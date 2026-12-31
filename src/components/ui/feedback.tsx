@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-react';
 import { Button } from './Button';
 import { Modal } from './Modal';
@@ -120,6 +120,17 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     state?.resolve(result);
     setState(null);
   };
+
+  // The back button leaves the screen that asked, so the question goes with it.
+  useEffect(() => {
+    if (!state) return;
+    const onBack = () => {
+      state.resolve(false);
+      setState(null);
+    };
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
+  }, [state]);
 
   const blocked = Boolean(state?.requireText) && typed.trim() !== state?.requireText;
 

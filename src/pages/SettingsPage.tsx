@@ -6,7 +6,7 @@ import { estimateStorage, isStoragePersisted, requestPersistentStorage } from '.
 import { buildBackup, ImportError, parseImportText, type ParsedImport } from '../lib/export';
 import { deleteFile, listFiles } from '../lib/imports';
 import { setPrefs, usePrefs } from '../lib/storage';
-import { downloadFile, errorMessage, formatBytes, formatDate, pluralize } from '../lib/utils';
+import { dayKey, downloadFile, errorMessage, formatBytes, formatDate, pluralize } from '../lib/utils';
 import type { StoredFile, ThemePref } from '../types';
 import { Button } from '../components/ui/Button';
 import { Input, Kbd, Label, PageHeader, Panel, Segmented, Select, Switch } from '../components/ui/primitives';
@@ -52,7 +52,7 @@ export default function SettingsPage() {
 
   const exportAll = () => {
     const backup = buildBackup(sets, Object.values(progress), sessions);
-    const stamp = new Date().toISOString().slice(0, 10);
+    const stamp = dayKey(Date.now());
     downloadFile(`recall-backup-${stamp}.json`, JSON.stringify(backup, null, 2), 'application/json');
     toast({ kind: 'success', title: 'Backup downloaded', description: `${pluralize(sets.length, 'set')} with progress and history.` });
   };
@@ -266,9 +266,13 @@ export default function SettingsPage() {
                     size="icon-sm"
                     aria-label={`Delete stored file ${f.name}`}
                     onClick={async () => {
-                      await deleteFile(f.id);
+                      try {
+                        await deleteFile(f.id);
+                        toast({ kind: 'success', title: 'PDF removed', description: 'Study sets made from it are kept.' });
+                      } catch (err) {
+                        toast({ kind: 'error', title: 'Could not remove the PDF', description: errorMessage(err) });
+                      }
                       refresh();
-                      toast({ kind: 'success', title: 'PDF removed', description: 'Study sets made from it are kept.' });
                     }}
                   >
                     <Trash className="size-4" />

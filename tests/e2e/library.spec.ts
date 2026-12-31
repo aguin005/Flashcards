@@ -1,5 +1,6 @@
+import type { Page } from '@playwright/test';
 import type { Card, StudySet } from '../../src/types';
-import { expect, importPdf, seed, test } from './helpers';
+import { expect, fixture, importPdf, seed, test } from './helpers';
 
 const makeSet = (id: string, title: string, pairs: [string, string][], more: Partial<Card> = {}): StudySet => ({
   id,
@@ -78,7 +79,7 @@ test.describe('Edits are never lost', () => {
     await title.fill('Animals, better');
     await firstTerm.fill('zebra');
     await page.getByRole('link', { name: 'Home' }).first().click();
-    await expect(page).toHaveURL(/#\/$/);
+    await expect(title).toHaveCount(0); // the address changes slightly before the screen does
 
     await page.goto('#/sets/a/edit');
     await expect(page.getByText('Your unsaved changes are back')).toBeVisible();
@@ -120,5 +121,167 @@ test.describe('Edits are never lost', () => {
     await page.getByTestId('save-editor').click();
     await expect(meaning).toBeFocused();
     await expect(meaning).toBeInViewport();
+  });
+});
+
+const menu = async (page: Page, item: string) => {
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+};
+
+const importFile = async (page: Page, button: string, data: unknown) => {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: button }).click();
+  const buffer = Buffer.from(typeof data === 'string' ? data : JSON.stringify(data));
+  await (await chooser).setFiles({ name: 'file.json', mimeType: 'application/json', buffer });
+};
+
+test.describe('Imports and their source PDF', () => {
+  test('Cancel in the last step of an import stops it', async ({ page }) => {
+    await page.goto('#/upload');
+    // Hold the short pause before the terms are looked for, to have time to press Cancel.
+    await page.evaluate(() => {
+      const real = window.setTimeout;
+      const hold = (run: () => void, ms?: number) => (ms === 30 ? (Object.assign(window, { goOn: run }), 0) : real(run, ms));
+      window.setTimeout = hold as typeof window.setTimeout;
+    });
+    await page.getByTestId('file-input').setInputFiles(fixture('vocab-notes.pdf'));
+    await expect(page.getByText('Detecting vocabulary')).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.evaluate(() => (window as unknown as { goOn: () => void }).goOn());
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId('dropzone')).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId('dropzone')).toBeVisible();
+    await expect(page.getByText('Recent imports')).toHaveCount(0);
+  });
+
+  test('the source PDF stays with its set, and a copy does not claim it', async ({ page }) => {
+    await importPdf(page);
+    await page.locator('#set-title').fill('First');
+    await page.getByTestId('save-set').click();
+    await expect(page).toHaveURL(/#\/sets\/s_/);
+    const first = page.url();
+    const openPdf = page.getByRole('button', { name: 'Open PDF' });
+    await expect(openPdf).toBeVisible();
+
+    await menu(page, 'Duplicate');
+    await expect(page.getByRole('heading', { name: 'First (copy)' })).toBeVisible();
+    await expect(openPdf).toHaveCount(0);
+
+    // A second set from the same import, deleted again.
+    await page.goto('#/upload');
+    await page.getByRole('link', { name: 'Open review' }).click();
+    await page.locator('#set-title').fill('Second');
+    await page.getByTestId('save-set').click();
+    await expect(page.getByRole('heading', { name: 'Second' })).toBeVisible();
+    await expect(openPdf).toBeVisible();
+    await menu(page, 'Delete set');
+    await expect(page.getByRole('dialog')).toContainText('11 cards and their study progress.');
+    await page.getByTestId('confirm-ok').click();
+    await expect(page).toHaveURL(/#\/sets$/);
+    await page.goto(first);
+    await expect(openPdf).toBeVisible();
+
+    // Restoring a backup in the same browser.
+    await page.goto('#/settings');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-all').click()]);
+    const now = new Date();
+    const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    expect(download.suggestedFilename()).toBe(`recall-backup-${today}.json`);
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByTestId('import-backup').click();
+    await (await chooser).setFiles(await download.path());
+    await page.getByTestId('import-merge').click();
+    await expect(page.getByText('Imported 2 study sets')).toBeVisible();
+    await page.goto(first);
+    await expect(openPdf).toBeVisible();
+  });
+
+  test('the title typed on the review screen survives a reload', async ({ page }) => {
+    await importPdf(page);
+    await page.locator('#set-title').fill('My own title');
+    await page.locator('#set-subject').fill('BIO 101');
+    await expect(page.getByTestId('draft-status')).toHaveText('Draft saved');
+    await page.reload();
+    await expect(page.locator('#set-title')).toHaveValue('My own title');
+    await expect(page.locator('#set-subject')).toHaveValue('BIO 101');
+  });
+
+  test('text pasted just before leaving the page is kept', async ({ page }) => {
+    await page.goto('#/upload?mode=paste');
+    await page.getByTestId('paste-input').fill('Osmosis: diffusion of water');
+    await page.getByRole('link', { name: 'Home' }).first().click();
+    await expect(page.getByTestId('paste-input')).toHaveCount(0);
+    await page.goto('#/upload?mode=paste');
+    await expect(page.getByTestId('paste-input')).toHaveValue('Osmosis: diffusion of water');
+  });
+
+  test('a file that repeats ids loses no set and no card', async ({ page }) => {
+    const card = (id: string, term: string | number) => ({ id, term, definition: `${term} explained` });
+    const file = [
+      { id: 'x', title: 'One', cards: [card('1', 'a'), card('1', 'b'), card('2', 1945)] },
+      { id: 'x', title: 'Two', cards: [card('1', 'c')] },
+      { id: 'y', title: 'Three', cards: [card('2', 'd')] },
+    ];
+    await page.goto('#/sets');
+    await importFile(page, 'Import JSON', file);
+    await expect(page.getByText('Imported 3 study sets')).toBeVisible();
+    await expect(page.getByTestId('set-card')).toHaveCount(3);
+    await page.reload();
+    await expect(page.getByTestId('set-card')).toHaveCount(3);
+    await page.getByTestId('set-card').filter({ hasText: 'One' }).click();
+    await expect(page.getByTestId('card-row')).toHaveCount(3);
+    await expect(page.getByTestId('card-row').last()).toContainText('1945');
+
+    // Each card has its own star, so none shares an id with a card of another set.
+    await page.getByRole('button', { name: 'Star a' }).click();
+    await expect(page.getByRole('radio', { name: 'Starred 1' })).toBeVisible();
+  });
+});
+
+test.describe('Small things in the library', () => {
+  test('the back button closes an open question', async ({ page }) => {
+    await seed(page, { sets: [makeSet('a', 'Animals', ANIMALS)] });
+    await page.goto('#/sets');
+    await page.getByTestId('set-card').click();
+    await menu(page, 'Delete set');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/sets$/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('set-card')).toHaveCount(1);
+  });
+
+  test('a star keeps the shuffled order, and Unit 2 comes before Unit 10', async ({ page }) => {
+    await seed(page, { sets: ['Unit 10', 'Unit 2', 'Unit 1'].map((title) => makeSet(title.replace(' ', ''), title, ANIMALS)) });
+    await page.goto('#/sets');
+    await page.getByLabel('Sort sets').selectOption('title');
+    await expect(page.getByTestId('set-card').locator('h3')).toHaveText(['Unit 1', 'Unit 2', 'Unit 10']);
+
+    await page.goto('#/sets/Unit2');
+    await page.getByLabel('Sort cards').selectOption('shuffled');
+    const terms = page.getByTestId('card-row').locator('p.font-medium');
+    const order = await terms.allTextContents();
+    await page.getByRole('button', { name: 'Star animal 5' }).click();
+    await expect(page.getByRole('button', { name: 'Unstar animal 5' })).toBeVisible();
+    expect(await terms.allTextContents()).toEqual(order);
+    await page.getByRole('button', { name: 'Reshuffle' }).click();
+    await expect.poll(() => terms.allTextContents()).not.toEqual(order);
+  });
+
+  test('an action that cannot be saved says so', async ({ page }) => {
+    await seed(page, { sets: [makeSet('a', 'Animals', ANIMALS)] });
+    await page.goto('#/sets/a');
+    await expect(page.getByTestId('card-row')).toHaveCount(12);
+    await page.evaluate(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException('disk full', 'QuotaExceededError');
+      };
+    });
+    await menu(page, 'Duplicate');
+    await expect(page.getByText('Could not duplicate the set')).toBeVisible();
+    await page.getByRole('button', { name: 'Star animal 3' }).click();
+    await expect(page.getByText('Could not save the star')).toBeVisible();
   });
 });

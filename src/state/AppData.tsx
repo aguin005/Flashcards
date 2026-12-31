@@ -179,9 +179,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     await db.deleteMany('sessions', toDelete);
     await db.putMany('sessions', toUpdate);
 
-    // Remove the PDF import draft and stored PDF this set came from.
+    // Remove the PDF import draft and stored PDF this set came from, unless another set was made from them too.
     const importId = set?.source?.importId;
-    if (importId) {
+    if (importId && !setsRef.current.some((s) => s.id !== id && s.source?.importId === importId)) {
       await db.delete('imports', importId);
       await db.delete('files', importId);
     }
@@ -268,23 +268,30 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const importData = useCallback(
     async (parsed: ParsedImport, mode: ImportMode) => {
-      const existingSetIds = new Set(mode === 'replace' ? [] : setsRef.current.map((s) => s.id));
-      const existingCardIds = new Set(
-        mode === 'replace' ? [] : setsRef.current.flatMap((s) => s.cards.map((c) => c.id)),
-      );
+      const current = new Map(setsRef.current.map((s) => [s.id, s]));
+      const fileSetIds = new Set(parsed.sets.map((s) => s.id));
+      const usedSetIds = new Set(mode === 'copy' ? current.keys() : []);
+      /** Which set each card id belongs to, here and in the part of the file already read. */
+      const cardOwner = new Map(mode === 'replace' ? [] : setsRef.current.flatMap((s) => s.cards.map((c) => [c.id, s.id] as const)));
       const setsToSave: StudySet[] = [];
       const progressToSave: CardProgress[] = [];
       for (const set of parsed.sets) {
         const cardIds = new Set(set.cards.map((c) => c.id));
-        const setProgress = parsed.progress.filter((p) => cardIds.has(p.cardId));
-        const collides =
-          existingSetIds.has(set.id) || set.cards.some((c) => existingCardIds.has(c.id));
-        if (mode === 'copy' && collides) {
+        const setProgress = parsed.progress.filter(
+          (p) => cardIds.has(p.cardId) && (p.setId === set.id || !fileSetIds.has(p.setId)),
+        );
+        // A file can also repeat ids itself. Without new ones, the later set would replace the earlier one.
+        const collides = usedSetIds.has(set.id) || set.cards.some((c) => (cardOwner.get(c.id) ?? set.id) !== set.id);
+        usedSetIds.add(set.id);
+        set.cards.forEach((c) => cardOwner.set(c.id, set.id));
+        if (collides) {
           const remapped = remapSetIds(set, setProgress);
           setsToSave.push(remapped.set);
           progressToSave.push(...remapped.progress);
         } else {
-          setsToSave.push(set);
+          // Files leave out the link to the stored PDF, which is still in this browser.
+          const source = current.get(set.id)?.source;
+          setsToSave.push(source?.importId ? { ...set, source } : set);
           progressToSave.push(...setProgress.map((p) => ({ ...p, setId: set.id })));
         }
       }

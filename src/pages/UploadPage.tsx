@@ -68,13 +68,24 @@ export default function UploadPage() {
   const [savingPaste, setSavingPaste] = useState(false);
   const updatePaste = useCallback((patch: Partial<PasteState>) => setPaste((p) => ({ ...p, ...patch })), []);
 
+  const latestPaste = useRef(paste);
+  latestPaste.current = paste;
+  const keepPaste = useCallback(() => {
+    if (latestPaste.current.text.trim()) writeJSON(PASTE_DRAFT_KEY, latestPaste.current);
+    else removeKey(PASTE_DRAFT_KEY);
+  }, []);
   useEffect(() => {
-    const t = setTimeout(() => {
-      if (paste.text.trim()) writeJSON(PASTE_DRAFT_KEY, paste);
-      else removeKey(PASTE_DRAFT_KEY);
-    }, 400);
+    const t = setTimeout(keepPaste, 400);
     return () => clearTimeout(t);
-  }, [paste]);
+  }, [paste, keepPaste]);
+  // Leaving within that time must not lose the last change.
+  useEffect(() => {
+    window.addEventListener('pagehide', keepPaste);
+    return () => {
+      window.removeEventListener('pagehide', keepPaste);
+      keepPaste();
+    };
+  }, [keepPaste]);
 
   const refreshImports = () =>
     listImports()
@@ -100,10 +111,11 @@ export default function UploadPage() {
     setStage({ kind: 'idle' });
   }, [location.key, location.search]);
 
-  const finish = async (file: File, pages: ParsedPage[], pageCount: number, usedOcr: boolean) => {
+  const finish = async (file: File, pages: ParsedPage[], pageCount: number, usedOcr: boolean, signal: AbortSignal) => {
     setStage({ kind: 'detecting', file });
     // Let the "Detecting vocabulary" state paint before the synchronous extraction runs.
     await new Promise((r) => setTimeout(r, 30));
+    if (signal.aborted) return;
     const result = extractVocabulary(pages, { ocr: usedOcr });
     const id = uid('imp');
     let hasFile = false;
@@ -129,7 +141,12 @@ export default function UploadPage() {
       hasFile,
       usedOcr,
     };
-    await saveImport(record);
+    // Cancelled, or left the page, while the copy was being saved.
+    if (!signal.aborted) await saveImport(record);
+    if (signal.aborted) {
+      await deleteImport(id);
+      return;
+    }
     navigate(`/upload/${id}`);
   };
 
@@ -152,6 +169,7 @@ export default function UploadPage() {
         hasFile: false,
       });
       removeKey(PASTE_DRAFT_KEY);
+      latestPaste.current = EMPTY_PASTE;
       setPaste(EMPTY_PASTE);
       navigate(`/upload/${id}`);
     } catch (err) {
@@ -227,7 +245,7 @@ export default function UploadPage() {
       });
       if (controller.signal.aborted) return;
       if (result.charCount < Math.max(1, result.pageCount) * MIN_CHARS_PER_PAGE) return fail('no-text');
-      await finish(file, result.pages, result.pageCount, false);
+      await finish(file, result.pages, result.pageCount, false, controller.signal);
     } catch (err) {
       if (controller.signal.aborted) return;
       if (err instanceof PdfError) fail(err.code, err.message);
@@ -261,7 +279,7 @@ export default function UploadPage() {
         });
         return;
       }
-      await finish(file, pages, pages.length, true);
+      await finish(file, pages, pages.length, true, controller.signal);
     } catch (err) {
       if (controller.signal.aborted) return;
       const message = err instanceof PdfError ? err.message : errorMessage(err);

@@ -24,7 +24,7 @@ import { useAppData } from '../state/AppData';
 import { isDifficult, isDue, masteryOf, MASTERY_LEVELS } from '../lib/spaced-repetition';
 import { lastStudiedBySet, setMasteryCounts } from '../lib/stats';
 import { getFile, openStoredPdf } from '../lib/imports';
-import { cn, copyText, errorMessage, formatDate, formatRelative, normalizeText, pluralize, shuffle } from '../lib/utils';
+import { cn, copyText, errorMessage, formatDate, formatRelative, normalizeText, pluralize } from '../lib/utils';
 import { cardsToTsv } from '../lib/paste-parser';
 import { Button, buttonClass } from '../components/ui/Button';
 import { EmptyState, Input, Panel, Segmented, Select } from '../components/ui/primitives';
@@ -60,11 +60,20 @@ export default function SetDetailPage() {
 
   const importId = set?.source?.importId;
   useEffect(() => {
+    // A copy opens on this same page and has no PDF of its own.
+    setHasPdf(false);
     if (!importId) return;
+    let current = true;
     getFile(importId)
-      .then((f) => setHasPdf(Boolean(f)))
-      .catch(() => setHasPdf(false));
+      .then((f) => current && setHasPdf(Boolean(f)))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
   }, [importId]);
+
+  // Each card draws its place once, so a star, a search or an answer does not shuffle the list again.
+  const places = useMemo(() => new Map<string, number>(), [shuffleSeed, sort]);
 
   const cards = useMemo(() => {
     if (!set) return [];
@@ -75,7 +84,7 @@ export default function SetDetailPage() {
       if (q && !normalizeText(`${c.term} ${c.definition} ${c.example ?? ''}`).includes(q)) return false;
       return true;
     });
-    if (sort === 'alpha') list = [...list].sort((a, b) => a.term.localeCompare(b.term));
+    if (sort === 'alpha') list = [...list].sort((a, b) => a.term.localeCompare(b.term, undefined, { numeric: true }));
     if (sort === 'weakest') {
       list = [...list].sort(
         (a, b) =>
@@ -83,10 +92,12 @@ export default function SetDetailPage() {
           (progress[b.id]?.incorrect ?? 0) - (progress[a.id]?.incorrect ?? 0),
       );
     }
-    if (sort === 'shuffled') list = shuffle(list);
+    if (sort === 'shuffled') {
+      set.cards.forEach((c) => places.has(c.id) || places.set(c.id, Math.random()));
+      list = [...list].sort((a, b) => places.get(a.id)! - places.get(b.id)!);
+    }
     return list;
-    // shuffleSeed forces a new shuffle when the user asks for one.
-  }, [set, query, filter, sort, progress, shuffleSeed]);
+  }, [set, query, filter, sort, progress, places]);
 
   if (!set) {
     return (
@@ -110,26 +121,36 @@ export default function SetDetailPage() {
   const setProgress = Object.values(progress).filter((p) => p.setId === set.id);
   const empty = set.cards.length === 0;
 
+  // Another set made from the same PDF keeps it.
+  const losesPdf = hasPdf && !sets.some((s) => s.id !== set.id && s.source?.importId === importId);
+
+  const attempt = async (failure: string, action: () => Promise<unknown>) => {
+    try {
+      await action();
+    } catch (err) {
+      toast({ kind: 'error', title: failure, description: errorMessage(err) });
+    }
+  };
+
   const onDelete = async () => {
     const ok = await confirm({
       title: `Delete “${set.title}”?`,
       message: (
         <>
-          This permanently removes {pluralize(set.cards.length, 'card')}, their study progress
-          {set.source?.importId ? ', and the stored source PDF' : ''}. Export the set first if you might want it back.
+          This permanently removes {pluralize(set.cards.length, 'card')}
+          {losesPdf ? ', their study progress, and the stored source PDF' : ' and their study progress'}. Export the set
+          first if you might want it back.
         </>
       ),
       confirmLabel: 'Delete set',
       danger: true,
     });
     if (!ok) return;
-    try {
+    await attempt('Could not delete the set', async () => {
       await deleteSet(set.id);
       toast({ kind: 'success', title: 'Study set deleted' });
       navigate('/sets');
-    } catch (err) {
-      toast({ kind: 'error', title: 'Could not delete the set', description: errorMessage(err) });
-    }
+    });
   };
 
   const onReset = async () => {
@@ -140,8 +161,10 @@ export default function SetDetailPage() {
       danger: true,
     });
     if (!ok) return;
-    await resetSetProgress(set.id);
-    toast({ kind: 'success', title: 'Progress reset' });
+    await attempt('Could not reset the progress', async () => {
+      await resetSetProgress(set.id);
+      toast({ kind: 'success', title: 'Progress reset' });
+    });
   };
 
   const openPage = async (card: Card) => {
@@ -203,13 +226,14 @@ export default function SetDetailPage() {
               {
                 label: 'Duplicate',
                 icon: <CopyPlus />,
-                onSelect: async () => {
-                  const copy = await duplicateSet(set.id);
-                  if (copy) {
-                    toast({ kind: 'success', title: 'Set duplicated' });
-                    navigate(`/sets/${copy.id}`);
-                  }
-                },
+                onSelect: () =>
+                  void attempt('Could not duplicate the set', async () => {
+                    const copy = await duplicateSet(set.id);
+                    if (copy) {
+                      toast({ kind: 'success', title: 'Set duplicated' });
+                      navigate(`/sets/${copy.id}`);
+                    }
+                  }),
               },
               {
                 label: 'Copy terms',
@@ -373,7 +397,7 @@ export default function SetDetailPage() {
                     <StarButton
                       starred={c.starred}
                       label={c.term}
-                      onToggle={() => void toggleStar(set.id, c.id)}
+                      onToggle={() => void attempt('Could not save the star', () => toggleStar(set.id, c.id))}
                       className={cn('-mt-1 shrink-0')}
                     />
                   </div>
