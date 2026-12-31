@@ -49,3 +49,76 @@ test.describe('Typing in a filtered list', () => {
     await expect(rows).toHaveCount(before - 1);
   });
 });
+
+test.describe('Edits are never lost', () => {
+  test('an older open tab does not put its old copy of a set back', async ({ page, context }) => {
+    await seed(page, { sets: [makeSet('a', 'Animals', ANIMALS)] });
+    await page.goto('#/sets/a');
+    await expect(page.getByTestId('card-row')).toHaveCount(12);
+
+    const other = await context.newPage();
+    await other.goto('#/sets/a/edit');
+    await other.locator('#title').fill('Animals, edited');
+    await other.getByTestId('save-editor').click();
+    await expect(other.getByRole('heading', { name: 'Animals, edited' })).toBeVisible();
+
+    await expect(page.getByRole('heading', { name: 'Animals, edited' })).toBeVisible();
+    await page.getByRole('button', { name: 'Star animal 3' }).click();
+    await expect(page.getByRole('button', { name: 'Unstar animal 3' })).toBeVisible();
+    await other.reload();
+    await expect(other.getByRole('heading', { name: 'Animals, edited' })).toBeVisible();
+    await expect(other.getByRole('button', { name: 'Unstar animal 3' })).toBeVisible();
+  });
+
+  test('unsaved edits come back after leaving or a reload, until Save or Cancel', async ({ page }) => {
+    await seed(page, { sets: [makeSet('a', 'Animals', ANIMALS), makeSet('b', 'Plants', ANIMALS)] });
+    await page.goto('#/sets/a/edit');
+    const title = page.locator('#title');
+    const firstTerm = page.locator('textarea[id^="term-"]').first();
+    await title.fill('Animals, better');
+    await firstTerm.fill('zebra');
+    await page.getByRole('link', { name: 'Home' }).first().click();
+    await expect(page).toHaveURL(/#\/$/);
+
+    await page.goto('#/sets/a/edit');
+    await expect(page.getByText('Your unsaved changes are back')).toBeVisible();
+    await expect(title).toHaveValue('Animals, better');
+    await expect(firstTerm).toHaveValue('zebra');
+
+    // The next set gets its own fields, also when the address changes straight from one editor to the other.
+    await page.evaluate(() => (location.hash = '#/sets/b/edit'));
+    await expect(title).toHaveValue('Plants');
+
+    page.on('dialog', (dialog) => void dialog.accept());
+    await page.goto('#/sets/a/edit');
+    await page.reload();
+    await expect(title).toHaveValue('Animals, better');
+    await page.getByRole('link', { name: 'Cancel' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Animals', exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Edit' }).click();
+    await expect(title).toHaveValue('Animals');
+
+    await title.fill('Animals, saved');
+    await page.getByTestId('save-editor').click();
+    await expect(page.getByRole('heading', { name: 'Animals, saved' })).toBeVisible();
+    await page.getByRole('link', { name: 'Edit' }).click();
+    await expect(title).toHaveValue('Animals, saved');
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('recall:edit')))).toEqual([]);
+  });
+
+  test('Save at the top says what is missing and goes there', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await seed(page, { sets: [makeSet('a', 'Animals', ANIMALS)] });
+    await page.goto('#/sets/new');
+    await page.getByTestId('save-editor').click();
+    await expect(page.getByText('Not saved yet')).toBeInViewport();
+    await expect(page.locator('#title')).toBeFocused();
+
+    await page.goto('#/sets/a/edit');
+    const meaning = page.locator('textarea[id^="def-"]').nth(9);
+    await meaning.fill('');
+    await page.getByTestId('save-editor').click();
+    await expect(meaning).toBeFocused();
+    await expect(meaning).toBeInViewport();
+  });
+});

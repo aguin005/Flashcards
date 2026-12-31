@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AnswerRecord, Card, CardProgress, StudySession, StudySet } from '../types';
-import { db, initDb } from '../lib/db';
+import { db, initDb, onOtherTabChange } from '../lib/db';
 import { applyReview } from '../lib/spaced-repetition';
 import type { ProgressMap } from '../lib/stats';
 import { remapSetIds, type ParsedImport } from '../lib/export';
@@ -47,6 +47,8 @@ export function useAppData(): AppDataValue {
 }
 
 export const flashcardStateKey = (setId: string) => `${LS_PREFIX}fc:${setId}`;
+/** Unsaved edits of a set, or of a new one. */
+export const editorDraftKey = (setId = 'new') => `${LS_PREFIX}edit:${setId}`;
 export const matchBestKey = (setId: string) => `${LS_PREFIX}match:${setId}`;
 
 function sortSets(sets: StudySet[]): StudySet[] {
@@ -85,7 +87,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     try {
       const { persistent: p } = await initDb();
       setPersistent(p);
-      const [s, pr, se] = await Promise.all([db.getAll('sets'), db.getAll('progress'), db.getAll('sessions')]);
+      let before: number;
+      let rows: [StudySet[], CardProgress[], StudySession[]];
+      do {
+        // Read again if this tab saved something meanwhile, so an answer just given is not undone on screen.
+        before = db.changes();
+        rows = await Promise.all([db.getAll('sets'), db.getAll('progress'), db.getAll('sessions')]);
+      } while (before !== db.changes());
+      const [s, pr, se] = rows;
       setSets(sortSets(s));
       setProgress(Object.fromEntries(pr.map((x) => [x.cardId, x])));
       setSessions(se.sort((a, b) => a.startedAt - b.startedAt));
@@ -99,6 +108,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void load();
+    // Several saves can belong to one action, so wait for the last of them.
+    let timer: ReturnType<typeof setTimeout>;
+    const stop = onOtherTabChange(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void load(), 50);
+    });
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
   }, [load]);
 
   const getSet = useCallback((id: string) => setsRef.current.find((s) => s.id === id), []);
@@ -168,6 +187,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }
     removeKey(flashcardStateKey(id));
     removeKey(matchBestKey(id));
+    removeKey(editorDraftKey(id));
 
     setSets((list) => list.filter((s) => s.id !== id));
     setProgress((prev) => {
