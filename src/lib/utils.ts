@@ -30,6 +30,11 @@ export function seededRng(seed: number): Rng {
   };
 }
 
+/** normalizeText, but a text of only symbols ("≤", "∞") stays as it is instead of becoming empty. */
+export function textKey(s: string): string {
+  return normalizeText(s) || s.trim();
+}
+
 /**
  * Lowercase, strip accents and punctuation, collapse whitespace. Used for comparisons. Accents are the
  * marks over Latin, Greek and Cyrillic letters, Hebrew points and Arabic vowel signs. Marks that make
@@ -44,11 +49,6 @@ export function normalizeText(s: string): string {
     .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-}
-
-/** normalizeText, but a text of only symbols ("≤", "∞") stays as it is instead of becoming empty. */
-export function textKey(s: string): string {
-  return normalizeText(s) || s.trim();
 }
 
 export function clamp(n: number, min: number, max: number): number {
