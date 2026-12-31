@@ -1,5 +1,5 @@
 import type { DirectionPref, QuestionDirection, StudyCard } from '../types';
-import { normalizeText, shuffle, type Rng } from './utils';
+import { shuffle, textKey, type Rng } from './utils';
 
 export interface QuizOption {
   text: string;
@@ -41,8 +41,8 @@ export function buildQuestion(
 ): QuizQuestion | null {
   const answer = answerFor(card, direction);
   const prompt = promptFor(card, direction);
-  const answerKey = normalizeText(answer);
-  const promptKey = normalizeText(prompt);
+  const answerKey = textKey(answer);
+  const promptKey = textKey(prompt);
   if (!answerKey || !promptKey) return null;
 
   const seen = new Set<string>([answerKey]);
@@ -52,9 +52,9 @@ export function buildQuestion(
   for (const other of shuffle(pool, rng)) {
     if (other.id === card.id) continue;
     const text = answerFor(other, direction);
-    const key = normalizeText(text);
+    const key = textKey(text);
     if (!key || seen.has(key)) continue;
-    if (normalizeText(promptFor(other, direction)) === promptKey) continue;
+    if (textKey(promptFor(other, direction)) === promptKey) continue;
     seen.add(key);
     (other.setId === card.setId ? sameSet : otherSets).push({ text, cardId: other.id });
     // Cards of the same set are used first, so the rest of the pool cannot change the options.
@@ -118,10 +118,13 @@ export function rebuildQuestions(
     .filter((q): q is QuizQuestion => q !== null);
 }
 
-/** How many answer options a pool can support (2 to 4), or 0 if a quiz is impossible. */
+/**
+ * How many answer options a pool can support (2 to 4), or 0 if a quiz is impossible: with one term or
+ * one definition for every card, each other card would be a second right answer.
+ */
 export function optionCapacity(pool: readonly StudyCard[]): number {
-  const defs = new Set(pool.map((c) => normalizeText(c.definition)).filter(Boolean));
-  const terms = new Set(pool.map((c) => normalizeText(c.term)).filter(Boolean));
-  const n = Math.min(MAX_OPTIONS, Math.max(defs.size, terms.size));
-  return n >= 2 ? n : 0;
+  const defs = new Set(pool.map((c) => textKey(c.definition)).filter(Boolean));
+  const terms = new Set(pool.map((c) => textKey(c.term)).filter(Boolean));
+  if (defs.size < 2 || terms.size < 2) return 0;
+  return Math.min(MAX_OPTIONS, Math.max(defs.size, terms.size));
 }

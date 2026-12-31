@@ -80,6 +80,23 @@ describe('quiz generation', () => {
     expect(q.options.filter((o) => normalizeText(o.text) === normalizeText('Basic unit of life'))).toHaveLength(1);
   });
 
+  it('is only possible when some question can be asked', () => {
+    // Every card has the same answer, so each other card would be a second right one.
+    expect(optionCapacity(makeCards([['perro', 'animal'], ['gato', 'Animal'], ['pez', 'animal.']]))).toBe(0);
+    const pairs: [string, string][] = [['perro', 'animal'], ['gato', 'animal'], ['mesa', 'thing']];
+    expect(optionCapacity(makeCards(pairs))).toBe(3);
+    expect(buildQuiz(makeCards(pairs), makeCards(pairs), { count: 3, direction: 'term-to-definition' })).toHaveLength(3);
+  });
+
+  it('asks about cards made only of symbols', () => {
+    const symbols = makeCards([['≤', 'at most'], ['≥', 'at least'], ['≠', 'not equal to'], ['∞', 'infinity']]);
+    expect(optionCapacity(symbols)).toBe(4);
+    for (const direction of ['term-to-definition', 'definition-to-term'] as const) {
+      const quiz = buildQuiz(symbols, symbols, { count: 4, direction });
+      expect(quiz.map((q) => q.options.length)).toEqual([4, 4, 4, 4]);
+    }
+  });
+
   it('respects the requested question count and retry rebuild', () => {
     const quiz = buildQuiz(cards, cards, { count: 4, direction: 'mixed', rng: seededRng(9) });
     expect(quiz).toHaveLength(4);
