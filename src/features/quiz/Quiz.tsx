@@ -15,6 +15,7 @@ import {
   QuestionHeader,
   ResultsPanel,
   useCardPool,
+  useStartAtTop,
   type CardPool,
   type MissedItem,
 } from '../study-shared/shared';
@@ -53,6 +54,8 @@ export default function Quiz({ cards, pool: distractorPool, setIds, isReview, ba
     setRoundLabel(undefined);
     setPhase(qs.length ? 'question' : 'setup');
   };
+
+  useStartAtTop(`${phase} ${index}`);
 
   const current = questions[index];
   const answer = answers.find((a) => a.question === current);
@@ -175,8 +178,9 @@ export default function Quiz({ cards, pool: distractorPool, setIds, isReview, ba
       <Panel className="p-6 sm:p-8" data-testid="quiz-question">
         <p className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase">{askingTerm ? 'Definition' : 'Term'}</p>
         <p
+          dir="auto"
           className={cn(
-            'mt-2 font-medium break-words text-slate-900 dark:text-white',
+            'mt-2 font-medium break-words whitespace-pre-line text-slate-900 dark:text-white',
             current.prompt.length > 160 ? 'text-lg' : 'text-xl sm:text-2xl',
           )}
           data-testid="quiz-prompt"
@@ -220,7 +224,9 @@ export default function Quiz({ cards, pool: distractorPool, setIds, isReview, ba
                 >
                   {answer && isCorrect ? <CircleCheck className="size-4" /> : answer && isChosen ? <CircleX className="size-4" /> : i + 1}
                 </span>
-                <span className="min-w-0 break-words text-slate-800 dark:text-slate-100">{opt.text}</span>
+                <span dir="auto" className="min-w-0 break-words whitespace-pre-line text-slate-800 dark:text-slate-100">
+                  {opt.text}
+                </span>
               </button>
             );
           })}
@@ -238,12 +244,12 @@ export default function Quiz({ cards, pool: distractorPool, setIds, isReview, ba
             data-testid="quiz-feedback"
           >
             <p className="font-semibold">{answer.correct ? 'Correct!' : 'Not quite.'}</p>
-            <p className="mt-1">
+            <p className="mt-1 whitespace-pre-line">
               <strong>{current.card.term}</strong> means: {current.card.definition}
               {current.card.sourcePage ? ` (page ${current.card.sourcePage})` : ''}
             </p>
             {!answer.correct && chosenCard && (
-              <p className="mt-1 opacity-90">
+              <p className="mt-1 whitespace-pre-line opacity-90">
                 You chose {askingTerm ? <>“{chosenCard.term}”, which means: {chosenCard.definition}</> : <>the definition of “{chosenCard.term}”.</>}
               </p>
             )}

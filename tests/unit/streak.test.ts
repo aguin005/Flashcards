@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { StudySession } from '../../src/types';
 import { computeStreak, msUntilMidnight, nextMilestone, projectedDate } from '../../src/lib/streak';
 import { addDays, dayKey, startOfDay } from '../../src/lib/utils';
@@ -112,6 +112,20 @@ describe('computeStreak', () => {
     expect(s.milestones.find((m) => m.days === 7)!.reachedAt).toBe(day(-7));
     expect(s.milestones.find((m) => m.days === 14)!.reachedAt).toBe(day(0));
     expect(s.milestones.find((m) => m.days === 30)!.reachedAt).toBeNull();
+  });
+});
+
+describe('where the clocks change at midnight', () => {
+  const zone = process.env.TZ;
+  beforeAll(() => void (process.env.TZ = 'America/Santiago')); // Sunday, September 6, 2026 starts at 1:00
+  afterAll(() => void (zone === undefined ? delete process.env.TZ : (process.env.TZ = zone)));
+
+  it('still counts today after a day that starts at 1:00', () => {
+    const now = new Date(2026, 8, 8, 15, 0).getTime();
+    const sessions = [4, 5, 6, 7, 8].map((date) => ({ ...session(0, GOAL), id: `ss${date}`, startedAt: new Date(2026, 8, date, 12).getTime() }));
+    expect(new Date(startOfDay(sessions[2].startedAt)).getHours()).toBe(1);
+    expect(computeStreak(sessions, GOAL, now)).toMatchObject({ current: 5, studiedToday: true });
+    expect(msUntilMidnight(new Date(2026, 8, 6, 23, 0).getTime())).toBe(3600_000);
   });
 });
 

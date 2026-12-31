@@ -80,12 +80,7 @@ export function ActivityChart({ data, goal }: { data: DayActivity[]; goal?: numb
           </g>
         ))}
         {goal && goal <= yMax && (
-          <g aria-hidden>
-            <line x1={LEFT} x2={width - 8} y1={y(goal)} y2={y(goal)} className="stroke-slate-400 dark:stroke-slate-500" strokeWidth={1} shapeRendering="crispEdges" />
-            <text x={width - 8} y={y(goal) - 5} textAnchor="end" className="fill-slate-500 text-[11px] dark:fill-slate-400">
-              Daily goal {goal}
-            </text>
-          </g>
+          <line aria-hidden x1={LEFT} x2={width - 8} y1={y(goal)} y2={y(goal)} className="stroke-slate-400 dark:stroke-slate-500" strokeWidth={1} shapeRendering="crispEdges" />
         )}
         {data.map((d, i) => {
           const cx = LEFT + band * i + band / 2;
@@ -160,6 +155,20 @@ export function ActivityChart({ data, goal }: { data: DayActivity[]; goal?: numb
           strokeWidth={1}
           shapeRendering="crispEdges"
         />
+        {/* Last and with an edge in the card's color, so today's bar does not cover it. */}
+        {goal && goal <= yMax && (
+          <text
+            aria-hidden
+            x={width - 8}
+            y={y(goal) - 5}
+            textAnchor="end"
+            strokeWidth={4}
+            strokeLinejoin="round"
+            className="pointer-events-none fill-slate-500 stroke-white text-[11px] [paint-order:stroke] dark:fill-slate-400 dark:stroke-slate-900"
+          >
+            Daily goal {goal}
+          </text>
+        )}
       </svg>
       {activeDay && active !== null && (
         <div

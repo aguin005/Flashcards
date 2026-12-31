@@ -92,7 +92,7 @@ export default function ReviewDuePage() {
                 const disabled = (mode === 'quiz' && !quizPossible) || (mode === 'match' && due.length < 2);
                 return disabled ? (
                   <span key={mode} className={buttonClass('secondary', 'md', 'pointer-events-none opacity-50')} aria-disabled>
-                    <Icon className="size-4" /> {label}
+                    <Icon className="size-4 shrink-0" /> {label}
                   </span>
                 ) : (
                   <Link
@@ -101,7 +101,7 @@ export default function ReviewDuePage() {
                     className={buttonClass(mode === 'flashcards' ? 'primary' : 'secondary')}
                     data-testid={`review-${mode}`}
                   >
-                    <Icon className="size-4" /> {label}
+                    <Icon className="size-4 shrink-0" /> {label}
                   </Link>
                 );
               })}

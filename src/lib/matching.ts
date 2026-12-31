@@ -1,5 +1,5 @@
 import type { StudyCard } from '../types';
-import { normalizeText, shuffle, type Rng } from './utils';
+import { shuffle, textKey, type Rng } from './utils';
 
 /**
  * Split cards into rounds, never putting two cards with the same term or the
@@ -19,8 +19,8 @@ export function buildRounds(cards: StudyCard[], pairs: number, rng: Rng = Math.r
         leftover.push(c);
         continue;
       }
-      const t = normalizeText(c.term);
-      const d = normalizeText(c.definition);
+      const t = textKey(c.term);
+      const d = textKey(c.definition);
       if (!terms.has(t) && !defs.has(d)) {
         round.push(c);
         terms.add(t);
@@ -40,8 +40,8 @@ export function buildRounds(cards: StudyCard[], pairs: number, rng: Rng = Math.r
     const conflicts = (round: StudyCard[]) =>
       round.some(
         (c) =>
-          normalizeText(c.term) === normalizeText(lonely.term) ||
-          normalizeText(c.definition) === normalizeText(lonely.definition),
+          textKey(c.term) === textKey(lonely.term) ||
+          textKey(c.definition) === textKey(lonely.definition),
       );
     const target = rounds.slice(0, -1).findLastIndex((r) => !conflicts(r));
     if (target !== -1) {
