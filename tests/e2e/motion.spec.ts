@@ -75,6 +75,30 @@ test.describe('a flashcard', () => {
     await expect(page.locator('[data-leaving]')).toHaveCount(0);
   });
 
+  test('can be tapped right after a quick swipe with a real finger', async ({ page }) => {
+    await openCards(page);
+    const finger = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+      finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const box = (await page.getByTestId('flashcard').boundingBox())!;
+    const y = box.y + 100;
+    for (const [direction, card] of [[1, 2], [-1, 3], [1, 4]]) {
+      const x = box.x + box.width / 2 - direction * 75;
+      await touch('touchStart', x, y);
+      for (let i = 1; i <= 4; i++) {
+        await touch('touchMove', x + direction * i * 38, y + i);
+        await page.waitForTimeout(10);
+      }
+      await touch('touchEnd');
+      await expect(progress(page)).toHaveText(`${card} of 5`);
+      await page.waitForTimeout(300);
+      await touch('touchStart', box.x + 120, y + 60);
+      await touch('touchEnd');
+      await expect(page.getByTestId('flashcard')).toHaveAttribute('data-flipped', 'true', { timeout: 1500 });
+      await page.waitForTimeout(400);
+    }
+  });
+
   test('stays put with Reduce Motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openCards(page);

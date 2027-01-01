@@ -283,6 +283,19 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
     second: boolean;
   } | null>(null);
   const suppressClick = useRef(false);
+  // A sideways swipe is taken from the browser. Chrome otherwise counts a quick one as scrolling, and the next tap
+  // only stops that: it gets no click, so the next card did not flip.
+  const swipeArea = useCallback((el: HTMLDivElement) => {
+    cardRef.current = el;
+    const claim = (e: TouchEvent) => {
+      if (gesture.current?.axis === 'x' && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener('touchmove', claim, { passive: false });
+    return () => {
+      cardRef.current = null;
+      el.removeEventListener('touchmove', claim);
+    };
+  }, []);
   /** Until when buttons and keys wait after a swipe, so one swipe cannot answer two cards. */
   const swipedUntil = useRef(0);
   const [leaving, setLeaving] = useState<Leaving[]>([]);
@@ -576,7 +589,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
       <ProgressBar value={(state.index + 1) / total} size="sm" label="Card progress" />
 
       <div
-        ref={cardRef}
+        ref={swipeArea}
         className="press-soft relative mt-5 touch-pan-y select-none"
         onPointerDown={(e) => {
           if (!e.isPrimary) {
