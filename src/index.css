@@ -331,6 +331,15 @@
     transform: translateY(var(--dy));
   }
 
+  /* The fields of the empty card in a list: the whole row shows that it is being written on. */
+  .add-line {
+    caret-color: var(--color-brand-600);
+  }
+  .add-line:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
   /* A number rolling over to its new value; the old one is drawn by ::before, so it is never read out. */
   .roll {
     display: inline-block;

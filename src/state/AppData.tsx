@@ -5,6 +5,7 @@ import { applyReview } from '../lib/spaced-repetition';
 import type { ProgressMap } from '../lib/stats';
 import { remapSetIds, type ParsedImport } from '../lib/export';
 import { clearAppLocalStorage, LS_PREFIX, removeKey } from '../lib/storage';
+import { addDraftKey, carryDraft, editorDraftKey } from '../features/sets/draft';
 import { errorMessage, uid } from '../lib/utils';
 import { useToast } from '../components/ui/feedback';
 
@@ -31,6 +32,8 @@ interface AppDataValue {
   deleteSet: (id: string) => Promise<void>;
   duplicateSet: (id: string) => Promise<StudySet | undefined>;
   toggleStar: (setId: string, cardId: string) => Promise<void>;
+  /** Puts cards at the top of a set and takes others away, on screen at once. If it cannot be saved, it is undone. */
+  changeCards: (setId: string, add: Card[], remove?: string[]) => Promise<void>;
   recordAnswer: (answer: AnswerRecord) => void;
   saveSession: (session: StudySession) => void;
   resetSetProgress: (setId: string) => Promise<void>;
@@ -47,8 +50,6 @@ export function useAppData(): AppDataValue {
 }
 
 export const flashcardStateKey = (setId: string) => `${LS_PREFIX}fc:${setId}`;
-/** Unsaved edits of a set, or of a new one. */
-export const editorDraftKey = (setId = 'new') => `${LS_PREFIX}edit:${setId}`;
 export const matchBestKey = (setId: string) => `${LS_PREFIX}match:${setId}`;
 
 function sortSets(sets: StudySet[]): StudySet[] {
@@ -122,14 +123,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const getSet = useCallback((id: string) => setsRef.current.find((s) => s.id === id), []);
 
-  const saveSet = useCallback(async (set: StudySet) => {
-    const updated = { ...set, updatedAt: Date.now() };
-    await db.put('sets', updated);
-    setSets((list) => sortSets([updated, ...list.filter((s) => s.id !== set.id)]));
-    // Drop progress for cards that were removed from the set.
+  /** Drops progress for cards that were removed from the set. */
+  const dropOrphans = useCallback(async (updated: StudySet) => {
     const cardIds = new Set(updated.cards.map((c) => c.id));
     const orphaned = Object.values(progressRef.current)
-      .filter((p) => p.setId === set.id && !cardIds.has(p.cardId))
+      .filter((p) => p.setId === updated.id && !cardIds.has(p.cardId))
       .map((p) => p.cardId);
     if (orphaned.length) {
       await db.deleteMany('progress', orphaned);
@@ -139,6 +137,30 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         return next;
       });
     }
+  }, []);
+
+  const saveSet = useCallback(
+    async (set: StudySet) => {
+      const updated = { ...set, updatedAt: Date.now() };
+      await db.put('sets', updated);
+      setSets((list) => sortSets([updated, ...list.filter((s) => s.id !== set.id)]));
+      await dropOrphans(updated);
+    },
+    [dropOrphans],
+  );
+
+  // A star and new cards change the same set. They are written one after the other, each from what is there by then,
+  // so neither takes the other back.
+  const writing = useRef<Promise<unknown>>(Promise.resolve());
+  const inTurn = useCallback((work: () => Promise<void>) => {
+    const done = writing.current.then(work);
+    writing.current = done.catch(() => undefined);
+    return done;
+  }, []);
+  const show = useCallback((setId: string, change: (set: StudySet) => StudySet) => {
+    const put = (list: StudySet[]) => sortSets(list.map((s) => (s.id === setId ? change(s) : s)));
+    setsRef.current = put(setsRef.current);
+    setSets(put);
   }, []);
 
   const createSet = useCallback(
@@ -188,6 +210,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     removeKey(flashcardStateKey(id));
     removeKey(matchBestKey(id));
     removeKey(editorDraftKey(id));
+    removeKey(addDraftKey(id));
 
     setSets((list) => list.filter((s) => s.id !== id));
     setProgress((prev) => {
@@ -220,14 +243,46 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [saveSet],
   );
 
-  const toggleStar = useCallback(async (setId: string, cardId: string) => {
-    const set = setsRef.current.find((s) => s.id === setId);
-    if (!set) return;
-    // Starring is not a content edit, so keep updatedAt unchanged.
-    const updated = { ...set, cards: set.cards.map((c) => (c.id === cardId ? { ...c, starred: !c.starred } : c)) };
-    await db.put('sets', updated);
-    setSets((list) => list.map((s) => (s.id === setId ? updated : s)));
-  }, []);
+  const toggleStar = useCallback(
+    (setId: string, cardId: string) =>
+      inTurn(async () => {
+        const set = setsRef.current.find((s) => s.id === setId);
+        const card = set?.cards.find((c) => c.id === cardId);
+        if (!set || !card) return;
+        // Starring is not a content edit, so keep updatedAt unchanged.
+        const star = (s: StudySet) => ({ ...s, cards: s.cards.map((c) => (c.id === cardId ? { ...c, starred: !card.starred } : c)) });
+        await db.put('sets', star(set));
+        show(setId, star);
+      }),
+    [inTurn, show],
+  );
+
+  const changeCards = useCallback(
+    async (setId: string, add: Card[], remove: string[] = []) => {
+      const set = setsRef.current.find((s) => s.id === setId);
+      if (!set) return;
+      const removed = set.cards.filter((c) => remove.includes(c.id));
+      const change = (added: Card[], gone: Card[], from: number, updatedAt: number) => {
+        const ids = new Set(gone.map((c) => c.id));
+        show(setId, (s) => ({ ...s, updatedAt, cards: [...added, ...s.cards.filter((c) => !ids.has(c.id))] }));
+        carryDraft(setId, from, updatedAt, added, ids);
+      };
+      const now = Math.max(Date.now(), set.updatedAt + 1);
+      change(add, removed, set.updatedAt, now);
+      await inTurn(async () => {
+        const latest = setsRef.current.find((s) => s.id === setId);
+        if (!latest) return;
+        try {
+          await db.put('sets', latest);
+        } catch (err) {
+          change(removed, add, now, set.updatedAt);
+          throw err;
+        }
+        if (removed.length) await dropOrphans(latest);
+      });
+    },
+    [inTurn, show, dropOrphans],
+  );
 
   const recordAnswer = useCallback(
     (answer: AnswerRecord) => {
@@ -328,6 +383,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       deleteSet,
       duplicateSet,
       toggleStar,
+      changeCards,
       recordAnswer,
       saveSession,
       resetSetProgress,
@@ -347,6 +403,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       deleteSet,
       duplicateSet,
       toggleStar,
+      changeCards,
       recordAnswer,
       saveSession,
       resetSetProgress,

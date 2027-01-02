@@ -1,67 +1,17 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, ClipboardPaste, Plus, Save, Trash, TriangleAlert } from 'lucide-react';
-import { editorDraftKey, useAppData } from '../state/AppData';
+import { useAppData } from '../state/AppData';
+import { cardToRow, editorDraftKey, emptyRow, readDraft, type Draft, type Row } from '../features/sets/draft';
 import type { Card, StudySet } from '../types';
 import { cn, errorMessage, pluralize, uid } from '../lib/utils';
-import { readJSON, removeKey, writeJSON } from '../lib/storage';
+import { removeKey, writeJSON } from '../lib/storage';
 import { extractFromPlainText } from '../lib/vocabulary-extractor';
 import { Button, buttonClass } from '../components/ui/Button';
 import { AutoTextarea } from '../components/ui/AutoTextarea';
 import { EmptyState, Input, Label, PageHeader, Panel, Textarea } from '../components/ui/primitives';
 import { Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/feedback';
-
-interface Row {
-  key: string;
-  cardId?: string;
-  term: string;
-  definition: string;
-  example: string;
-  alternates: string;
-  sourcePage: string;
-  starred: boolean;
-  createdAt?: number;
-}
-
-const emptyRow = (): Row => ({
-  key: uid('r'),
-  term: '',
-  definition: '',
-  example: '',
-  alternates: '',
-  sourcePage: '',
-  starred: false,
-});
-
-function cardToRow(c: Card): Row {
-  return {
-    key: c.id,
-    cardId: c.id,
-    term: c.term,
-    definition: c.definition,
-    example: c.example ?? '',
-    alternates: (c.alternates ?? []).join('; '),
-    sourcePage: c.sourcePage ? String(c.sourcePage) : '',
-    starred: Boolean(c.starred),
-    createdAt: c.createdAt,
-  };
-}
-
-/** Unsaved edits, kept in localStorage: leaving the page or a phone reloading the tab must not lose them. */
-interface Draft {
-  /** updatedAt of the set the edits belong to. Edits to an older version are not brought back. */
-  base?: number;
-  title: string;
-  subject: string;
-  description: string;
-  rows: Row[];
-}
-
-function readDraft(key: string, base: number | undefined): Draft | null {
-  const draft = readJSON<Draft | null>(key, null);
-  return draft && draft.base === base && Array.isArray(draft.rows) ? draft : null;
-}
 
 /** A new form for each set, so the fields of one set can never be saved into another. */
 export default function SetEditorPage() {

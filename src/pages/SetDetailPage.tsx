@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -15,6 +16,7 @@ import {
   ListChecks,
   Pencil,
   PenLine,
+  Plus,
   Puzzle,
   RotateCcw,
   Search,
@@ -27,12 +29,13 @@ import { getFile, openStoredPdf } from '../lib/imports';
 import { cn, copyText, errorMessage, formatDate, formatRelative, normalizeText, pluralize } from '../lib/utils';
 import { cardsToTsv } from '../lib/paste-parser';
 import { Button, buttonClass } from '../components/ui/Button';
-import { EmptyState, Input, Panel, Segmented, Select } from '../components/ui/primitives';
+import { EmptyState, Input, Panel, Roll, Segmented, Select } from '../components/ui/primitives';
 import { Menu } from '../components/ui/Menu';
 import { useConfirm, useToast } from '../components/ui/feedback';
 import { MasteryBadge, MasteryBar, MasteryLegend, StarButton } from '../components/study-ui';
 import { exportSetCsv, exportSetJson } from '../features/sets/transfer';
-import type { Card } from '../types';
+import { AddRow, type AddRowHandle } from '../features/sets/AddRow';
+import type { Card, CardProgress } from '../types';
 
 type CardFilter = 'all' | 'starred' | 'difficult';
 type CardSort = 'original' | 'alpha' | 'weakest' | 'shuffled';
@@ -57,6 +60,14 @@ export default function SetDetailPage() {
   const [sort, setSort] = useState<CardSort>('original');
   const [shuffleSeed, setShuffleSeed] = useState(0);
   const [hasPdf, setHasPdf] = useState(false);
+  /** Cards just added stay at the top until the list is searched, filtered or sorted anew. */
+  const [pinned, setPinned] = useState<string[]>([]);
+  const addRow = useRef<AddRowHandle>(null);
+  const list = useRef<HTMLDivElement>(null);
+  /** The set that had no cards when this page opened, or lost its last one here. */
+  const bare = useRef<string | null>(null);
+  if (set?.cards.length === 0) bare.current = set.id;
+  const [adding, setAdding] = useState(false);
 
   const importId = set?.source?.importId;
   useEffect(() => {
@@ -78,7 +89,10 @@ export default function SetDetailPage() {
   const cards = useMemo(() => {
     if (!set) return [];
     const q = normalizeText(query);
+    const pins = new Set(pinned);
+    const first = set.cards.filter((c) => pins.has(c.id));
     let list = set.cards.filter((c) => {
+      if (pins.has(c.id)) return false;
       if (filter === 'starred' && !c.starred) return false;
       if (filter === 'difficult' && !isDifficult(progress[c.id], c.starred)) return false;
       if (q && !normalizeText(`${c.term} ${c.definition} ${c.example ?? ''}`).includes(q)) return false;
@@ -96,8 +110,34 @@ export default function SetDetailPage() {
       set.cards.forEach((c) => places.has(c.id) || places.set(c.id, Math.random()));
       list = [...list].sort((a, b) => places.get(a.id)! - places.get(b.id)!);
     }
-    return list;
-  }, [set, query, filter, sort, progress, places]);
+    return first.length ? [...first, ...list] : list;
+  }, [set, query, filter, sort, progress, places, pinned]);
+
+  const attempt = useCallback(
+    async (failure: string, action: () => Promise<unknown>) => {
+      try {
+        await action();
+      } catch (err) {
+        toast({ kind: 'error', title: failure, description: errorMessage(err) });
+      }
+    },
+    [toast],
+  );
+  const onStar = useCallback(
+    (card: Card) => void attempt('Could not save the star', () => toggleStar(setId, card.id)),
+    [attempt, toggleStar, setId],
+  );
+  const openPage = useCallback(
+    async (card: Card) => {
+      if (!importId) return;
+      if (!(await openStoredPdf(importId, card.sourcePage))) {
+        setHasPdf(false);
+        toast({ kind: 'error', title: 'The stored PDF is no longer available' });
+      }
+    },
+    [importId, toast],
+  );
+  const onAdded = useCallback((ids: string[]) => setPinned((list) => [...ids, ...list]), []);
 
   if (!set) {
     return (
@@ -123,14 +163,6 @@ export default function SetDetailPage() {
 
   // Another set made from the same PDF keeps it.
   const losesPdf = hasPdf && !sets.some((s) => s.id !== set.id && s.source?.importId === importId);
-
-  const attempt = async (failure: string, action: () => Promise<unknown>) => {
-    try {
-      await action();
-    } catch (err) {
-      toast({ kind: 'error', title: failure, description: errorMessage(err) });
-    }
-  };
 
   const onDelete = async () => {
     const ok = await confirm({
@@ -167,13 +199,59 @@ export default function SetDetailPage() {
     });
   };
 
-  const openPage = async (card: Card) => {
-    if (!importId) return;
-    if (!(await openStoredPdf(importId, card.sourcePage))) {
-      setHasPdf(false);
-      toast({ kind: 'error', title: 'The stored PDF is no longer available' });
-    }
+  const startAdding = () => {
+    flushSync(() => setAdding(true));
+    addRow.current?.start();
   };
+
+  const studyBlocks = !empty && (
+    <>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Study modes">
+        {MODES.map(({ mode, label, description, icon: Icon }) => (
+          <Link
+            key={mode}
+            to={`/study/${mode}?set=${set.id}`}
+            className="press-soft group rounded-2xl"
+            data-testid={`mode-${mode}`}
+          >
+            <Panel className="flex h-full flex-col items-start gap-2.5 p-4 transition-shadow group-hover:shadow-md group-hover:ring-1 group-hover:ring-brand-200 sm:flex-row sm:items-center sm:gap-3 dark:group-hover:ring-brand-800">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
+                <Icon className="size-5" aria-hidden />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-medium text-slate-900 dark:text-white">{label}</span>
+                <span className="hidden text-xs text-slate-500 sm:block dark:text-slate-400">{description}</span>
+              </span>
+            </Panel>
+          </Link>
+        ))}
+      </div>
+
+      <Panel className="mt-4 p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="mb-2 flex items-baseline justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Mastery</h2>
+              <span className="text-sm text-slate-500 tabular-nums dark:text-slate-400">
+                {Math.round((counts.mastered / set.cards.length) * 100)}% mastered
+              </span>
+            </div>
+            <MasteryBar counts={counts} total={set.cards.length} className="h-2.5" />
+            <div className="mt-3">
+              <MasteryLegend counts={counts} />
+            </div>
+          </div>
+          {due > 0 && (
+            <Link to={`/study/flashcards?review=1&set=${set.id}`} className={buttonClass('primary', 'md', 'sm:ml-6')}>
+              <CalendarClock className="size-4" /> Review {due} due
+            </Link>
+          )}
+        </div>
+      </Panel>
+    </>
+  );
+  // They would push the row away from under the first card that is being written, so in a set that was empty they come below.
+  const lateBlocks = bare.current === set.id;
 
   return (
     <div>
@@ -191,7 +269,7 @@ export default function SetDetailPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl dark:text-white">{set.title}</h1>
           {set.description && <p className="mt-1.5 max-w-2xl text-slate-600 dark:text-slate-400">{set.description}</p>}
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            {pluralize(set.cards.length, 'card')} · Created {formatDate(set.createdAt)}
+            <Roll value={set.cards.length} /> {set.cards.length === 1 ? 'card' : 'cards'} · Created {formatDate(set.createdAt)}
             {lastStudied ? ` · Studied ${formatRelative(lastStudied)}` : ''}
           </p>
           {set.source && (
@@ -220,6 +298,11 @@ export default function SetDetailPage() {
           <Link to={`/sets/${set.id}/edit`} className={buttonClass('secondary')}>
             <Pencil className="size-4" /> Edit
           </Link>
+          {(!empty || adding) && (
+            <Button variant="secondary" onClick={startAdding} icon={<Plus className="size-4" />} data-testid="add-cards">
+              Add cards
+            </Button>
+          )}
           <Menu
             label="More actions"
             trigger={<Ellipsis className="size-5" />}
@@ -261,65 +344,24 @@ export default function SetDetailPage() {
         </div>
       </div>
 
-      {empty ? (
+      {empty && !adding ? (
         <EmptyState
           title="This set has no cards"
           description="Add cards to start studying."
           actions={
-            <Link to={`/sets/${set.id}/edit`} className={buttonClass('primary')}>
-              Add cards
-            </Link>
+            <Button onClick={startAdding}>Add cards</Button>
           }
         />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Study modes">
-            {MODES.map(({ mode, label, description, icon: Icon }) => (
-              <Link
-                key={mode}
-                to={`/study/${mode}?set=${set.id}`}
-                className="press-soft group rounded-2xl"
-                data-testid={`mode-${mode}`}
-              >
-                <Panel className="flex h-full flex-col items-start gap-2.5 p-4 transition-shadow group-hover:shadow-md group-hover:ring-1 group-hover:ring-brand-200 sm:flex-row sm:items-center sm:gap-3 dark:group-hover:ring-brand-800">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
-                    <Icon className="size-5" aria-hidden />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block font-medium text-slate-900 dark:text-white">{label}</span>
-                    <span className="hidden text-xs text-slate-500 sm:block dark:text-slate-400">{description}</span>
-                  </span>
-                </Panel>
-              </Link>
-            ))}
-          </div>
+          {!lateBlocks && studyBlocks}
 
-          <Panel className="mt-4 p-5">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0 flex-1">
-                <div className="mb-2 flex items-baseline justify-between gap-2">
-                  <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Mastery</h2>
-                  <span className="text-sm text-slate-500 tabular-nums dark:text-slate-400">
-                    {Math.round((counts.mastered / set.cards.length) * 100)}% mastered
-                  </span>
-                </div>
-                <MasteryBar counts={counts} total={set.cards.length} className="h-2.5" />
-                <div className="mt-3">
-                  <MasteryLegend counts={counts} />
-                </div>
-              </div>
-              {due > 0 && (
-                <Link to={`/study/flashcards?review=1&set=${set.id}`} className={buttonClass('primary', 'md', 'sm:ml-6')}>
-                  <CalendarClock className="size-4" /> Review {due} due
-                </Link>
-              )}
-            </div>
-          </Panel>
-
-          <section className="mt-8" aria-labelledby="cards-heading">
+          <section className={cn(!lateBlocks && 'mt-8')} aria-labelledby="cards-heading">
             <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <h2 id="cards-heading" className="text-lg font-semibold text-slate-900 dark:text-white">
-                Cards <span className="font-normal text-slate-500">({cards.length})</span>
+                Cards <span className="font-normal text-slate-500">
+                  (<Roll value={cards.length} />)
+                </span>
               </h2>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <div className="relative">
@@ -327,7 +369,10 @@ export default function SetDetailPage() {
                   <Input
                     type="search"
                     value={query}
-                    onChange={(e) => setQuery(e.target.value)}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setPinned([]);
+                    }}
                     placeholder="Search this set"
                     aria-label="Search cards in this set"
                     className="pl-9 sm:w-56"
@@ -337,7 +382,10 @@ export default function SetDetailPage() {
                   label="Filter cards"
                   size="sm"
                   value={filter}
-                  onChange={setFilter}
+                  onChange={(f) => {
+                    setFilter(f);
+                    setPinned([]);
+                  }}
                   options={[
                     { value: 'all', label: 'All' },
                     { value: 'starred', label: `Starred ${starredCount}` },
@@ -345,69 +393,102 @@ export default function SetDetailPage() {
                   ]}
                 />
                 <div className="flex gap-2">
-                  <Select value={sort} onChange={(e) => setSort(e.target.value as CardSort)} aria-label="Sort cards" className="h-9 sm:w-40">
+                  <Select
+                    value={sort}
+                    onChange={(e) => {
+                      setSort(e.target.value as CardSort);
+                      setPinned([]);
+                    }}
+                    aria-label="Sort cards"
+                    className="h-9 sm:w-40"
+                  >
                     <option value="original">Original order</option>
                     <option value="alpha">A to Z</option>
                     <option value="weakest">Weakest first</option>
                     <option value="shuffled">Shuffled</option>
                   </Select>
                   {sort === 'shuffled' && (
-                    <Button variant="secondary" size="sm" className="h-9" onClick={() => setShuffleSeed((n) => n + 1)}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="h-9"
+                      onClick={() => {
+                        setShuffleSeed((n) => n + 1);
+                        setPinned([]);
+                      }}
+                    >
                       Reshuffle
                     </Button>
                   )}
                 </div>
               </div>
             </div>
-            <Panel className="divide-y divide-slate-100 dark:divide-slate-800">
-              {cards.length === 0 && <p className="p-6 text-center text-sm text-slate-500">No cards match.</p>}
-              {cards.map((c) => {
-                const p = progress[c.id];
-                return (
-                  <div key={c.id} className="flex gap-3 p-4 sm:gap-5" data-testid="card-row">
-                    <div className="grid min-w-0 flex-1 gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-5">
-                      <p className="font-medium break-words text-slate-900 dark:text-white">{c.term}</p>
-                      <div className="min-w-0">
-                        <p className="break-words text-slate-700 dark:text-slate-300">{c.definition}</p>
-                        {c.example && (
-                          <p className="mt-1 text-sm break-words text-slate-500 italic dark:text-slate-400">{c.example}</p>
-                        )}
-                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                          <MasteryBadge progress={p} />
-                          {p && p.reviews > 0 && (
-                            <span className="tabular-nums">
-                              {p.correct}/{p.reviews} correct
-                            </span>
-                          )}
-                          {c.sourcePage &&
-                            (hasPdf ? (
-                              <button
-                                type="button"
-                                onClick={() => openPage(c)}
-                                className="-my-2.5 py-2.5 font-medium text-brand-700 hover:underline dark:text-brand-300"
-                                title="Open the source PDF at this page"
-                              >
-                                Page {c.sourcePage}
-                              </button>
-                            ) : (
-                              <span>Page {c.sourcePage}</span>
-                            ))}
-                        </div>
-                      </div>
-                    </div>
-                    <StarButton
-                      starred={c.starred}
-                      label={c.term}
-                      onToggle={() => void attempt('Could not save the star', () => toggleStar(set.id, c.id))}
-                      className={cn('-mt-1 shrink-0')}
-                    />
-                  </div>
-                );
-              })}
+            <Panel className="overflow-hidden">
+              <AddRow key={set.id} ref={addRow} set={set} list={list} onAdded={onAdded} />
+              {/* A finished card slides down off the row, so the list lies on top of it. */}
+              <div
+                ref={list}
+                className="relative z-[1] divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800"
+              >
+                {cards.length === 0 && !empty && <p className="p-6 text-center text-sm text-slate-500">No cards match.</p>}
+                {cards.map((c) => (
+                  <CardRow key={c.id} card={c} progress={progress[c.id]} hasPdf={hasPdf} onStar={onStar} onOpenPage={openPage} />
+                ))}
+              </div>
             </Panel>
           </section>
+
+          {lateBlocks && studyBlocks && <div className="mt-8">{studyBlocks}</div>}
         </>
       )}
     </div>
   );
 }
+
+const CardRow = memo(function CardRow({
+  card: c,
+  progress: p,
+  hasPdf,
+  onStar,
+  onOpenPage,
+}: {
+  card: Card;
+  progress: CardProgress | undefined;
+  hasPdf: boolean;
+  onStar: (card: Card) => void;
+  onOpenPage: (card: Card) => void;
+}) {
+  return (
+    <div className="flex gap-3 bg-white p-4 sm:gap-5 dark:bg-slate-900" data-testid="card-row">
+      <div className="grid min-w-0 flex-1 gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-5">
+        <p className="font-medium break-words text-slate-900 dark:text-white">{c.term}</p>
+        <div className="min-w-0">
+          <p className="break-words text-slate-700 dark:text-slate-300">{c.definition}</p>
+          {c.example && <p className="mt-1 text-sm break-words text-slate-500 italic dark:text-slate-400">{c.example}</p>}
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <MasteryBadge progress={p} />
+            {p && p.reviews > 0 && (
+              <span className="tabular-nums">
+                {p.correct}/{p.reviews} correct
+              </span>
+            )}
+            {c.sourcePage &&
+              (hasPdf ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenPage(c)}
+                  className="-my-2.5 py-2.5 font-medium text-brand-700 hover:underline dark:text-brand-300"
+                  title="Open the source PDF at this page"
+                >
+                  Page {c.sourcePage}
+                </button>
+              ) : (
+                <span>Page {c.sourcePage}</span>
+              ))}
+          </div>
+        </div>
+      </div>
+      <StarButton starred={c.starred} label={c.term} onToggle={() => onStar(c)} className={cn('-mt-1 shrink-0')} />
+    </div>
+  );
+});
