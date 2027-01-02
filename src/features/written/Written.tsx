@@ -13,6 +13,7 @@ import {
   CountPicker,
   DirectionPicker,
   PoolPicker,
+  NextBar,
   QuestionHeader,
   ResultsPanel,
   useCardPool,
@@ -181,7 +182,8 @@ export default function Written({ cards, setIds, isReview, backTo }: StudyModePr
   return (
     <div>
       <QuestionHeader index={index} total={questions.length} correct={correctSoFar} answered={index} label={roundLabel} />
-      <Panel className="p-6 sm:p-8" data-testid="written-question">
+      <Panel className="overflow-clip p-6 sm:p-8" data-testid="written-question">
+        <div key={index} className="question-in">
         <p className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase">{askingTerm ? 'Definition' : 'Term'}</p>
         <p
           dir="auto"
@@ -302,17 +304,18 @@ export default function Written({ cards, setIds, isReview, backTo }: StudyModePr
             )}
           </div>
         )}
+        </div>
       </Panel>
 
       {attempt && (
-        <div className="mt-4 flex items-center justify-between gap-3">
+        <NextBar ready>
           <p className="hidden text-xs text-slate-500 pointer-fine:block dark:text-slate-400">
             <Kbd>Enter</Kbd> to continue
           </p>
           <Button ref={continueRef} onClick={next} disabled={!decided} className="ml-auto" data-testid="written-next">
             {index + 1 >= questions.length ? 'See results' : 'Continue'} <ArrowRight className="size-4" />
           </Button>
-        </div>
+        </NextBar>
       )}
     </div>
   );

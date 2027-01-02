@@ -179,7 +179,8 @@ export default function SetDetailPage() {
     <div>
       <Link
         to="/sets"
-        className="mb-2 -ml-2.5 inline-flex items-center gap-1.5 rounded-lg py-2 pr-3 pl-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+        state={{ back: true }}
+        className="press mb-2 -ml-2.5 inline-flex items-center gap-1.5 rounded-lg py-2 pr-3 pl-2.5 text-sm font-medium text-slate-600 active:bg-slate-200/60 dark:active:bg-slate-800 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
       >
         <ArrowLeft className="size-4" /> My Study Sets
       </Link>
@@ -277,7 +278,7 @@ export default function SetDetailPage() {
               <Link
                 key={mode}
                 to={`/study/${mode}?set=${set.id}`}
-                className="group rounded-2xl"
+                className="press-soft group rounded-2xl"
                 data-testid={`mode-${mode}`}
               >
                 <Panel className="flex h-full flex-col items-start gap-2.5 p-4 transition-shadow group-hover:shadow-md group-hover:ring-1 group-hover:ring-brand-200 sm:flex-row sm:items-center sm:gap-3 dark:group-hover:ring-brand-800">

@@ -11,6 +11,7 @@ import { EmptyState, Kbd, Panel } from '../../components/ui/primitives';
 import {
   CountPicker,
   DirectionPicker,
+  NextBar,
   PoolPicker,
   QuestionHeader,
   ResultsPanel,
@@ -175,7 +176,8 @@ export default function Quiz({ cards, pool: distractorPool, setIds, isReview, ba
   return (
     <div>
       <QuestionHeader index={index} total={questions.length} correct={correctCount} answered={answers.length} label={roundLabel} />
-      <Panel className="p-6 sm:p-8" data-testid="quiz-question">
+      <Panel className="overflow-clip p-6 sm:p-8" data-testid="quiz-question">
+        <div key={index} className="question-in">
         <p className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase">{askingTerm ? 'Definition' : 'Term'}</p>
         <p
           dir="auto"
@@ -203,7 +205,7 @@ export default function Quiz({ cards, pool: distractorPool, setIds, isReview, ba
                 data-testid="quiz-option"
                 data-correct={answer ? isCorrect : undefined}
                 className={cn(
-                  'flex items-start gap-3 rounded-xl border-2 p-4 text-left transition-colors',
+                  'press flex items-start gap-3 rounded-xl border-2 p-4 text-left [--press-to:0.98]',
                   !answer &&
                     'border-slate-200 bg-white hover:border-brand-400 hover:bg-brand-50/50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-brand-500 dark:hover:bg-brand-500/10',
                   answer && isCorrect && 'border-success-500 bg-success-50 dark:bg-success-500/10',
@@ -256,16 +258,17 @@ export default function Quiz({ cards, pool: distractorPool, setIds, isReview, ba
             {current.card.example && <p className="mt-1 italic opacity-90">Example: {current.card.example}</p>}
           </div>
         )}
+        </div>
       </Panel>
 
-      <div className="mt-4 flex items-center justify-between gap-3">
+      <NextBar ready={Boolean(answer)}>
         <p className="hidden text-xs text-slate-500 pointer-fine:block dark:text-slate-400">
           <Kbd>1</Kbd>–<Kbd>{current.options.length}</Kbd> to answer, <Kbd>Enter</Kbd> to continue
         </p>
         <Button onClick={next} disabled={!answer} className="ml-auto" data-testid="quiz-next">
           {index + 1 >= questions.length ? 'See results' : 'Next question'} <ArrowRight className="size-4" />
         </Button>
-      </div>
+      </NextBar>
       <p className="sr-only" aria-live="polite">
         {answer ? (answer.correct ? 'Correct' : `Incorrect. The answer is ${current.answer}`) : ''}
       </p>

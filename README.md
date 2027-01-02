@@ -62,6 +62,7 @@ Everything happens on your device. There is no account to create, no subscriptio
 ### What's New
 
 **December 2026**
+- Smoother in the hand: a flashcard follows your finger, flies off at the speed you flick it, and the next one is already waiting below. Sheets, menus and messages leave the way they came, the next question button stays in reach on phones, and going back returns to where you were in a list.
 - Design polish: the Review card says how many cards are due now and which are overdue; small gray text and the due badge are easier to read; colored buttons cast shadows in their own color; keyboard focus shows a ring everywhere, including the Written answer box and the progress chart; and shared links now show a preview card with an image.
 - Tidier on phones: every screen fits the width, even with long words and links, so the page no longer zooms out. Study mode tabs and choice buttons share the width evenly, and the top bar drops the extra logo button (Home is in the tab bar) so search has more room.
 - Liquid glass: floating glass navigation and controls that lens the content behind them, adapt to light, dark, and colorful backgrounds, and move with springy animation. A new Reduce transparency setting swaps in solid surfaces.

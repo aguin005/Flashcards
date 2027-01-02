@@ -215,6 +215,136 @@
   }
 }
 
+/* ---------- Touch and motion ----------
+   Everything that can be tapped gives way under the finger within a frame, and
+   springs back when it is let go. The curve is the one the glass uses. */
+@layer components {
+  .press,
+  .press-soft,
+  .press-deep {
+    --press-to: 0.96;
+    transition:
+      transform 0.4s var(--ease-spring),
+      color 0.15s ease,
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      box-shadow 0.2s ease,
+      opacity 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Whole cards move less than buttons: the same few pixels at the edge. */
+  .press-soft {
+    --press-to: 0.985;
+  }
+  .press-deep {
+    --press-to: 0.84;
+  }
+  .press:active:not(:disabled),
+  .press-soft:active:not(:disabled, :has(button:active)),
+  .press-deep:active:not(:disabled) {
+    transform: scale(var(--press-to));
+    transition-duration: 0.09s, 0s, 0s, 0s, 0.09s, 0.09s;
+  }
+
+  .star-given {
+    animation: star-given 0.45s var(--ease-spring-bouncy);
+  }
+  @keyframes star-given {
+    from {
+      transform: scale(0.5) rotate(-40deg);
+    }
+  }
+
+  /* The dragged flashcard: --yes and --no run from 0 to 1 with the drag. */
+  .card-yes {
+    opacity: var(--yes, 0);
+    will-change: opacity;
+  }
+  .card-no {
+    opacity: var(--no, 0);
+    will-change: opacity;
+  }
+  .flip-scene .card-side {
+    opacity: calc(1 - 3 * var(--yes, 0));
+  }
+  .card-star {
+    opacity: calc(1 - 3 * var(--no, 0));
+  }
+
+  /* A number rolling over to its new value; the old one is drawn by ::before, so it is never read out. */
+  .roll {
+    display: inline-block;
+    clip-path: inset(0 -2px);
+  }
+  .roll-in {
+    --roll-from: 100%;
+    display: inline-block;
+    position: relative;
+  }
+  .roll-down {
+    --roll-from: -100%;
+  }
+  .roll-in[data-from] {
+    animation: roll-in 0.4s var(--ease-spring);
+  }
+  .roll-in[data-from]::before {
+    content: attr(data-from);
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    visibility: hidden;
+    animation: roll-old 0.4s;
+  }
+  .roll-down[data-from]::before {
+    top: 100%;
+    bottom: auto;
+  }
+  @keyframes roll-in {
+    from {
+      transform: translateY(var(--roll-from));
+    }
+  }
+  @keyframes roll-old {
+    from,
+    to {
+      visibility: visible;
+    }
+  }
+
+  /* The next question comes in from the right, where Next points. */
+  .question-in {
+    animation: question-in 0.38s var(--ease-spring);
+  }
+  @keyframes question-in {
+    from {
+      transform: translateX(28px);
+      opacity: 0.4;
+    }
+  }
+
+  /* On phones the button for the next question stays in reach under a long answer. */
+  @media (max-width: 639px) {
+    .next-bar[data-ready] {
+      position: sticky;
+      z-index: 10;
+      bottom: calc(1rem + env(safe-area-inset-bottom));
+    }
+    .next-bar::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: -1.5rem -1rem calc(-1rem - env(safe-area-inset-bottom));
+      pointer-events: none;
+      background: linear-gradient(to top, var(--page-bg) 50%, color-mix(in srgb, var(--page-bg) 70%, transparent) 76%, transparent);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .next-bar[data-ready][data-floating]::before {
+      opacity: 1;
+    }
+  }
+}
+
 /* Thin, unobtrusive scrollbars inside scroll panes */
 .scroll-thin {
   scrollbar-width: thin;
@@ -641,6 +771,16 @@
   .glass-morph > * {
     animation: glass-content-in 0.3s 0.08s ease-out both;
   }
+  .glass-morph-out {
+    pointer-events: none;
+    animation: glass-morph-out 0.18s cubic-bezier(0.35, 0.25, 0.9, 0.7) both;
+  }
+  .glass-morph-out > * {
+    animation: glass-content-in 0.12s ease-out reverse both;
+  }
+  .glass-drop-out {
+    animation: glass-drop-out 0.22s cubic-bezier(0.5, 0, 0.9, 0.6) both;
+  }
   .glass-drop {
     animation: glass-drop-in 0.6s var(--ease-spring) both;
   }
@@ -650,6 +790,32 @@
   .glass-sheet[open] {
     animation: glass-sheet-pop 0.5s var(--ease-spring) both;
   }
+  /* A sheet leaves the way it came. The dialog itself is closed at once, so the page below can be
+     used right away; browsers that cannot hold its picture a moment longer just drop it. */
+  .glass.glass-sheet {
+    transition:
+      translate 0.26s cubic-bezier(0.4, 0, 0.8, 0.5),
+      scale 0.26s cubic-bezier(0.4, 0, 0.8, 0.5),
+      opacity 0.26s ease-in,
+      display 0.26s allow-discrete,
+      overlay 0.26s allow-discrete;
+  }
+  .glass-sheet:not([open]) {
+    scale: 0.92;
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* A filter, because opacity belongs to the opening animation and would not move from there. */
+  .glass-sheet::backdrop {
+    filter: opacity(0);
+    transition:
+      filter 0.26s ease-out,
+      display 0.26s allow-discrete,
+      overlay 0.26s allow-discrete;
+  }
+  .glass-sheet[open]::backdrop {
+    filter: opacity(1);
+  }
   .glass-sheet[open]::backdrop {
     animation: glass-backdrop-in 0.3s ease-out both;
   }
@@ -657,6 +823,11 @@
     .glass-sheet[open] {
       animation-name: glass-sheet-up;
       animation-duration: 0.6s;
+    }
+    .glass-sheet:not([open]) {
+      translate: 0 calc(100% + 2rem);
+      scale: 1;
+      opacity: 1;
     }
   }
 
@@ -666,6 +837,17 @@
     }
     to {
       transform: none;
+    }
+  }
+  @keyframes glass-morph-out {
+    to {
+      transform: scale(0.12, 0.06);
+    }
+  }
+  @keyframes glass-drop-out {
+    to {
+      transform: translateY(-1.5rem) scale(0.7, 0.3);
+      opacity: 0;
     }
   }
   @keyframes glass-content-in {

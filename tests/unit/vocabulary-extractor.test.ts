@@ -6,6 +6,7 @@ import {
   isPlausibleTerm,
   joinLines,
   removeHeadersAndFooters,
+  splitSentences,
 } from '../../src/lib/vocabulary-extractor';
 import { buildLines } from '../../src/lib/pdf-parser';
 
@@ -279,5 +280,18 @@ describe('PDF line reconstruction', () => {
     const ys = [600, 700, 500, 680, 520, 660, 540, 640, 560, 620];
     const lines = buildLines(ys.map((y) => item(`L${y}`, 72, y, 20)), 1);
     expect(lines.map((l) => l.text)).toEqual([...ys].sort((a, b) => b - a).map((y) => `L${y}`));
+  });
+});
+
+describe('sentences', () => {
+  it('end where a new one starts, not at every dot', () => {
+    expect(splitSentences('A cell divides. "Mitosis" is one way! Is it? 2 cells remain. e.g. skin cells.')).toEqual([
+      'A cell divides.',
+      '"Mitosis" is one way!',
+      'Is it?',
+      '2 cells remain. e.g. skin cells.',
+    ]);
+    expect(splitSentences('Élan is energy. Über is over.\nÑandú is a bird.')).toEqual(['Élan is energy.', 'Über is over.', 'Ñandú is a bird.']);
+    expect(splitSentences('  ')).toEqual([]);
   });
 });

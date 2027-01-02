@@ -1,13 +1,17 @@
-import type {
-  HTMLAttributes,
-  InputHTMLAttributes,
-  ReactNode,
-  Ref,
-  SelectHTMLAttributes,
-  TextareaHTMLAttributes,
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type Ref,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { glideFrom } from '../../lib/motion';
 
 export function Panel({ className, ref, ...rest }: HTMLAttributes<HTMLDivElement> & { ref?: Ref<HTMLDivElement> }) {
   return (
@@ -176,8 +180,26 @@ export function ProgressBar({
         className,
       )}
     >
-      <div className={cn('h-full rounded-full transition-[width] duration-300', tones[tone])} style={{ width: `${pct}%` }} />
+      {/* Slides instead of growing, so the browser never has to lay the page out again. */}
+      <div
+        className={cn('h-full w-full rounded-full transition-[translate,background-color] duration-400 ease-(--ease-spring)', tones[tone])}
+        style={{ translate: `${pct - 100}%` }}
+      />
     </div>
+  );
+}
+
+/** A number that rolls over to its new value: up when it grows, down when it shrinks. */
+export function Roll({ value }: { value: number }) {
+  const [seen, setSeen] = useState<{ value: number; from: number | null }>({ value, from: null });
+  if (seen.value !== value) setSeen({ value, from: seen.value });
+  const { from } = seen;
+  return (
+    <span className="roll">
+      <span key={value} data-from={from ?? undefined} className={cn('roll-in', from !== null && from > value && 'roll-down')}>
+        {value}
+      </span>
+    </span>
   );
 }
 
@@ -264,6 +286,12 @@ export function Segmented<T extends string>({
   // choices always lines up and never runs off the screen; longer labels wrap
   // inside their own segment, and five or more options wrap onto rows of three.
   // From the sm breakpoint options size to their labels.
+  const pill = useRef<HTMLSpanElement>(null);
+  const before = useRef<DOMRect | null>(null);
+  useLayoutEffect(() => {
+    if (before.current && pill.current) glideFrom(pill.current, before.current);
+    before.current = null;
+  }, [value]);
   return (
     <div
       role="radiogroup"
@@ -280,15 +308,19 @@ export function Segmented<T extends string>({
           type="button"
           role="radio"
           aria-checked={value === o.value}
-          onClick={() => onChange(o.value)}
+          onClick={() => {
+            before.current = pill.current?.getBoundingClientRect() ?? null;
+            onChange(o.value);
+          }}
           className={cn(
-            'inline-flex items-center justify-center gap-1.5 rounded-lg text-center leading-tight font-medium text-balance transition-colors',
+            'press relative isolate inline-flex items-center justify-center gap-1.5 rounded-lg text-center leading-tight font-medium text-balance',
             size === 'sm' ? 'min-h-10 px-1 py-1.5 text-xs sm:min-h-0 sm:px-2.5 sm:py-1' : 'min-h-11 px-2 py-1.5 text-sm sm:min-h-0 sm:px-3',
             value === o.value
-              ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-white'
+              ? 'text-slate-900 dark:text-white'
               : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
           )}
         >
+          {value === o.value && <span ref={pill} aria-hidden className="absolute inset-0 -z-1 rounded-lg bg-white shadow-sm dark:bg-slate-950" />}
           {o.label}
         </button>
       ))}
@@ -330,7 +362,7 @@ export function Switch({
       >
         <span
           className={cn(
-            'inline-block size-5 rounded-full bg-white shadow transition-transform',
+            'inline-block size-5 rounded-full bg-white shadow transition-transform duration-300 ease-(--ease-spring)',
             checked ? 'translate-x-5.5' : 'translate-x-0.5',
           )}
         />

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../../lib/utils';
+import { useLeaving } from '../../lib/motion';
 import { Glass } from '../glass/Glass';
 
 export interface MenuItem {
@@ -27,6 +28,7 @@ export function Menu({
   const [up, setUp] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const { shown, leaving } = useLeaving(open, 180);
 
   useEffect(() => {
     if (!open) return;
@@ -70,17 +72,19 @@ export function Menu({
           }
           setOpen((o) => !o);
         }}
-        className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+        className="press inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50 active:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:active:bg-slate-700"
       >
         {trigger}
       </button>
-      {open && (
+      {shown && (
         <Glass
           adaptive
           id={menuId}
           role="menu"
+          inert={leaving}
           className={cn(
-            'glass-morph absolute z-30 min-w-52 rounded-[24px] p-1.5',
+            leaving ? 'glass-morph-out' : 'glass-morph',
+            'absolute z-30 min-w-52 rounded-[24px] p-1.5',
             up ? 'bottom-full mb-2' : 'top-full mt-2',
             side === 'right' ? 'right-0' : 'left-0',
             up ? (side === 'right' ? 'origin-bottom-right' : 'origin-bottom-left') : side === 'right' ? 'origin-top-right' : 'origin-top-left',

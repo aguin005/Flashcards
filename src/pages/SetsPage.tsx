@@ -71,7 +71,7 @@ export default function SetsPage() {
         title="My Study Sets"
         description={sets.length ? `${pluralize(sets.length, 'set')} saved in this browser.` : undefined}
         actions={
-          <>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex">
             <Button variant="secondary" icon={<Upload className="size-4" />} onClick={importJson} loading={importing}>
               Import JSON
             </Button>
@@ -84,7 +84,7 @@ export default function SetsPage() {
             <Link to="/sets/new" className={buttonClass('primary')}>
               <Plus className="size-4" /> New set
             </Link>
-          </>
+          </div>
         }
       />
 

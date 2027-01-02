@@ -1,5 +1,5 @@
-import { lazy, useEffect } from 'react';
-import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { lazy, useEffect, useLayoutEffect, useRef } from 'react';
+import { HashRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
 import { ConfirmProvider, ToastProvider } from './components/ui/feedback';
 import { AppDataProvider } from './state/AppData';
@@ -34,10 +34,20 @@ function ThemeSync() {
   return null;
 }
 
-function ScrollToTop() {
-  const { pathname } = useLocation();
+/** Each screen starts at its top. Going back returns to where you were on it. */
+function ScrollPlace() {
+  const { pathname, state } = useLocation();
+  const type = useNavigationType();
+  const places = useRef(new Map<string, number>());
   useEffect(() => {
-    window.scrollTo(0, 0);
+    window.history.scrollRestoration = 'manual';
+  }, []);
+  useLayoutEffect(() => {
+    const back = type === 'POP' || (state as { back?: boolean } | null)?.back;
+    window.scrollTo(0, (back && places.current.get(pathname)) || 0);
+    const onScroll = () => places.current.set(pathname, window.scrollY);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, [pathname]);
   return null;
 }
@@ -49,7 +59,7 @@ export function App() {
         <AppDataProvider>
           <ThemeSync />
           <HashRouter>
-            <ScrollToTop />
+            <ScrollPlace />
             <Routes>
               <Route element={<AppLayout />}>
                 <Route index element={<DashboardPage />} />

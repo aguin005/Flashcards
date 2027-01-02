@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useLast, useLeaving } from '../../lib/motion';
 import { glassClass, useGlass } from '../glass/Glass';
 
 /** Glass sheet classes shared by dialogs: a bottom sheet on phones, a centred card on larger screens. */
@@ -22,6 +23,22 @@ export function useSheetRef() {
     [glass],
   );
   return [ref, setRef] as const;
+}
+
+/** How long a sheet takes to go; the same as in index.css. */
+export const SHEET_LEAVES_MS = 260;
+
+/** Opens and closes the dialog. It always opens at its top, also when the first button is below the fold. */
+export function useSheet(ref: RefObject<HTMLDialogElement | null>, open: boolean) {
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) {
+      dialog.showModal();
+      dialog.querySelectorAll('.overflow-y-auto').forEach((el) => el.scrollTo(0, 0));
+    }
+    if (!open && dialog.open) dialog.close();
+  }, [open, ref]);
 }
 
 /**
@@ -46,13 +63,10 @@ export function Modal({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const [ref, setRef] = useSheetRef();
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open, ref]);
+  useSheet(ref, open);
+  const { shown } = useLeaving(open, SHEET_LEAVES_MS);
+  // The caller often clears its text as it closes; the sheet keeps it until it is off the screen.
+  const last = useLast({ title, description, children, footer }, open);
 
   return (
     <dialog
@@ -72,12 +86,12 @@ export function Modal({
         size === 'lg' && 'max-w-2xl',
       )}
     >
-      {open && (
+      {shown && (
         <div className="flex max-h-[85svh] flex-col">
           <div className="flex items-start justify-between gap-4 px-6 pt-6">
             <div>
-              <h2 className="text-lg font-semibold">{title}</h2>
-              {description && <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{description}</p>}
+              <h2 className="text-lg font-semibold">{last.title}</h2>
+              {last.description && <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{last.description}</p>}
             </div>
             <button
               type="button"
@@ -88,8 +102,8 @@ export function Modal({
               <X className="size-5" />
             </button>
           </div>
-          {children && <div className="scroll-thin overflow-y-auto px-6 pt-4 pb-1">{children}</div>}
-          {footer && <div className="flex flex-wrap justify-end gap-2 px-6 pt-4 pb-6">{footer}</div>}
+          {last.children && <div className="scroll-thin overflow-y-auto px-6 pt-4 pb-1">{last.children}</div>}
+          {last.footer && <div className="flex flex-wrap justify-end gap-2 px-6 pt-4 pb-6">{last.footer}</div>}
         </div>
       )}
     </dialog>
