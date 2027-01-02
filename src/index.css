@@ -186,10 +186,15 @@
 /* 3D flip card */
 .flip-scene {
   perspective: 1400px;
+  perspective-origin: 50% var(--turn-y, 50%);
 }
 .flip-inner {
   transform-style: preserve-3d;
   transition: transform 0.5s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.flip-inner,
+.flip-back {
+  transform-origin: 50% var(--turn-y, 50%);
 }
 .flip-inner.is-flipped {
   transform: rotateY(180deg);
@@ -200,6 +205,15 @@
 }
 .flip-back {
   transform: rotateY(180deg);
+}
+/* A card that was pulled over lies on its back head over heels, and only then reads the right way up. */
+.flip-inner[data-way='x'].is-flipped,
+.flip-inner[data-way='x'] > .flip-back {
+  transform: rotateX(180deg);
+}
+/* Of a card longer than the screen only the part in sight turns. */
+.flip-inner[data-cut] > .flip-face {
+  clip-path: inset(var(--cut-top) 0 var(--cut-bottom) 0 round 1.5rem);
 }
 
 @media (prefers-reduced-motion: reduce) {

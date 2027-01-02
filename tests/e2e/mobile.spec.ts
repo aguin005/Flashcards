@@ -33,7 +33,7 @@ test.describe('Mobile layout', () => {
     const card = page.getByTestId('flashcard');
     const progress = page.getByTestId('flashcard-progress');
     await expect(progress).toHaveText('1 of 4');
-    await expect(page.getByText('Swipe right if you know it')).toBeVisible();
+    await expect(page.getByText('then right if you know it, left if not')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Keyboard shortcuts' })).toBeHidden();
 
     await card.tap();
@@ -60,7 +60,8 @@ test.describe('Mobile layout', () => {
     await expect(page.getByText('1 learning')).toBeVisible();
     await expect(page.getByText('1 known')).toBeVisible();
 
-    await swipe(0, 150); // vertical drags scroll the page instead
+    await swipe(0, 150); // a pull turns the card and marks nothing
+    await expect(card).toHaveAttribute('data-flipped', 'true');
     await expect(progress).toHaveText('3 of 4');
   });
 
