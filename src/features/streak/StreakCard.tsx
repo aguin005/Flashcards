@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Clock, Snowflake } from 'lucide-react';
 import { MAX_FREEZES, msUntilMidnight, type StreakState } from '../../lib/streak';
@@ -57,7 +58,7 @@ function StatusPill({ streak, now }: { streak: StreakState; now: number }) {
   );
 }
 
-export function StreakCard({ dueCount }: { dueCount: number }) {
+export function StreakCard({ dueCount, onReview }: { dueCount: number; onReview?: (e: MouseEvent) => void }) {
   const streak = useStreak();
   const today = useToday();
   const now = useNow();
@@ -106,7 +107,7 @@ export function StreakCard({ dueCount }: { dueCount: number }) {
         </p>
         <div className="flex flex-wrap gap-2">
           {!streak.studiedToday && (
-            <Link to={dueCount > 0 ? '/study/flashcards?review=1' : '/sets'} className={buttonClass('primary', 'sm')}>
+            <Link to={dueCount > 0 ? '/study/flashcards?review=1' : '/sets'} onClick={dueCount > 0 ? onReview : undefined} className={buttonClass('primary', 'sm')}>
               Study now
             </Link>
           )}

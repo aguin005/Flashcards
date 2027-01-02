@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type MouseEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
@@ -27,9 +27,10 @@ import { useNow } from '../hooks/useNow';
 import { usePrefs } from '../lib/storage';
 import { formatRelative } from '../lib/utils';
 import { buttonClass } from '../components/ui/Button';
-import { Panel, ProgressBar } from '../components/ui/primitives';
+import { Panel, ProgressBar, Roll } from '../components/ui/primitives';
 import { SetCard } from '../components/study-ui';
 import { StreakCard } from '../features/streak/StreakCard';
+import { usePile } from '../features/pile/usePile';
 
 /** "3 are overdue." with the right grammar when it is one card or all of them. */
 function overdueLine(due: number, overdue: number): string {
@@ -112,6 +113,14 @@ export function DashboardPage() {
   const accuracy = useMemo(() => overallAccuracy(progress), [progress]);
   const totalCards = sets.reduce((n, s) => n + s.cards.length, 0);
 
+  const pile = usePile(due);
+  /** Starts the review right here, over Home. In a new tab it is a page of its own. */
+  const review = (e: MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    pile.open();
+  };
+
   if (sets.length === 0) return <Welcome />;
 
   const goalPct = Math.min(1, today / dailyGoal);
@@ -139,7 +148,7 @@ export function DashboardPage() {
         </div>
       </div>
 
-      <StreakCard dueCount={due.length} />
+      <StreakCard dueCount={due.length} onReview={review} />
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Panel className="p-5 lg:col-span-2" data-testid="review-due-card">
@@ -151,15 +160,18 @@ export function DashboardPage() {
             {due.length > 0 ? (
               <>
                 <p className="mt-3 flex flex-wrap items-baseline gap-x-2 text-slate-900 max-sm:gap-x-1.5 sm:col-start-1 dark:text-white">
-                  <span className="text-4xl font-semibold tracking-tight tabular-nums">{due.length}</span>
-                  <span className="text-base font-semibold">{due.length === 1 ? 'card' : 'cards'} due now</span>
+                  <span className="text-4xl font-semibold tracking-tight tabular-nums">
+                    <Roll value={pile.count} />
+                  </span>
+                  <span className="text-base font-semibold">{pile.count === 1 ? 'card' : 'cards'} due now</span>
                 </p>
                 <Link
                   to="/study/flashcards?review=1"
+                  onClick={review}
                   className={buttonClass('primary', 'md', 'max-sm:mt-3 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-start')}
                   data-testid="start-review"
                 >
-                  Review {due.length > 1 ? `${due.length} now` : 'now'} <ArrowRight className="size-4" />
+                  Review {pile.count > 1 ? `${pile.count} now` : 'now'} <ArrowRight className="size-4" />
                 </Link>
                 <p className="col-span-2 text-sm text-pretty text-slate-600 max-sm:mt-1.5 dark:text-slate-400" data-testid="due-detail">
                   {overdue > 0 && (
@@ -195,7 +207,9 @@ export function DashboardPage() {
               ))}
             </ul>
           )}
+          {pile.pocket}
         </Panel>
+        {pile.layer}
 
         <Panel className="p-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">

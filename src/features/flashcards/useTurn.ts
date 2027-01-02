@@ -165,6 +165,14 @@ export function useTurn() {
     setFlipped(false);
   }, [flat]);
 
+  /** Turns it to the front where everybody can see it, as a tap would. */
+  const faceUp = useCallback(() => {
+    if (!flipped) return;
+    flat();
+    lie('y');
+    setFlipped(false);
+  }, [flat, flipped]);
+
   /** Tips the card once, to show that it can be pulled. */
   const show = () => {
     const el = inner.current;
@@ -190,5 +198,5 @@ export function useTurn() {
     };
   }, [flat]);
 
-  return { flipped, turning, inner, take, catchIt, pull, letGo, give, flip, reset, show, stopShowing };
+  return { flipped, turning, inner, take, catchIt, pull, letGo, give, flip, reset, faceUp, show, stopShowing };
 }
