@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,9 +19,13 @@ import { clamp, cn, pluralize, shuffle as shuffleArray } from '../../lib/utils';
 import { reducedMotion, spring, springEase, type Spring } from '../../lib/motion';
 import { Button, buttonClass } from '../../components/ui/Button';
 import { Kbd, Panel, ProgressBar, Roll, Segmented, Switch } from '../../components/ui/primitives';
-import { StarButton } from '../../components/study-ui';
 import { toggleFullscreen } from '../../components/layout/FocusLayout';
 import { StreakCelebration } from '../streak/StreakCelebration';
+import { hintState, setHint } from '../../lib/hints';
+import { BackLink } from '../pile/BackLink';
+import { usePileLayer } from '../pile/layer';
+import { CARD_CLASS, Face } from './CardFace';
+import { useTurn } from './useTurn';
 
 /** The next card grows to full size as the one on top is dragged away. */
 const pileScale = (x: number) => 0.94 + 0.06 * Math.min(1, Math.abs(x) / 220);
@@ -39,76 +42,9 @@ interface FlashState {
   updatedAt: number;
 }
 
-function textSize(text: string): string {
-  if (text.length > 400) return 'text-base sm:text-lg';
-  if (text.length > 220) return 'text-lg sm:text-xl';
-  if (text.length > 90) return 'text-xl sm:text-2xl';
-  return 'text-2xl sm:text-4xl';
-}
-
 function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   return Boolean(el?.closest('input, textarea, select, [contenteditable="true"]'));
-}
-
-const CARD_CLASS =
-  'flex flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-10 dark:border-slate-800 dark:bg-slate-900';
-
-/** One side of a card. Without onStar it is a picture of the card: the one below, or one on its way out. */
-function Face({
-  card,
-  side,
-  front,
-  starred,
-  isReview,
-  onStar,
-}: {
-  card: StudyCard;
-  side: 'front' | 'back';
-  front: 'term' | 'definition';
-  starred: boolean;
-  isReview: boolean;
-  onStar?: () => void;
-}) {
-  const isTerm = (side === 'front') === (front === 'term');
-  const text = isTerm ? card.term : card.definition;
-  return (
-    <>
-      <div className="flex items-start justify-between">
-        <span className="card-side text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase">{isTerm ? 'Term' : 'Definition'}</span>
-        {onStar ? (
-          <StarButton starred={starred} label={card.term} onToggle={onStar} className="card-star -mt-2 -mr-2" />
-        ) : (
-          <span className={cn('card-star -mt-2 -mr-2 inline-flex size-11 items-center justify-center sm:size-9', starred ? 'text-warning-500' : 'text-slate-500 dark:text-slate-400')}>
-            <Star className={cn('size-5', starred && 'fill-current')} />
-          </span>
-        )}
-      </div>
-      <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
-        <p
-          dir="auto"
-          className={cn('max-w-full font-medium break-words whitespace-pre-line text-slate-900 dark:text-white', textSize(text))}
-          data-testid={onStar && `flashcard-${side}`}
-        >
-          {text}
-        </p>
-        {side === 'back' && front === 'term' && card.example && (
-          <p className="mt-4 max-w-xl text-sm text-slate-500 italic dark:text-slate-400">{card.example}</p>
-        )}
-      </div>
-      <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <span className="truncate">{isReview ? card.setTitle : ''}</span>
-        {side === 'back' && card.sourcePage ? (
-          <span>Page {card.sourcePage}</span>
-        ) : side === 'front' ? (
-          <span>
-            <span className="pointer-coarse:hidden">Click or press Space to flip</span>
-            <span className="hidden pointer-coarse:inline">Tap to flip</span>
-          </span>
-        ) : null}
-      </div>
-    </>
-  );
 }
 
 /** What a dragged card says, and the edge in the same color. Both follow the drag through --yes and --no. */
@@ -123,12 +59,36 @@ function Verdict() {
   );
 }
 
+const HELP = {
+  turn: 'Pull down to turn it, then right if you know it, left if not.',
+  swipe: 'Swipe right if you know it, left if you are still learning.',
+  back: 'Pull down above the card to put it back on Home.',
+};
+
+/** What a finger can do with the card. All lines keep their place, so nothing below moves when another one shows. */
+function CardHelp({ show }: { show: keyof typeof HELP }) {
+  return (
+    <div data-part="below" className="mt-2 hidden text-center text-xs text-balance text-slate-500 pointer-coarse:grid dark:text-slate-400">
+      {(Object.keys(HELP) as (keyof typeof HELP)[]).map((key) => (
+        <p key={key} aria-hidden={key !== show} className={cn('col-start-1 row-start-1 transition-[opacity,visibility] duration-300', key !== show && 'invisible opacity-0')}>
+          {HELP[key]}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 /** Where the cards start; from then on place() moves them. */
 const CARD_STYLE = { transform: 'translateX(0px) rotate(0deg)' };
 const PILE_STYLE = { transform: 'scale(0.94)' };
 
 /** The card's lean while it is dragged. */
 const lean = (x: number) => clamp(x / 25, -12, 12);
+
+/** The strip along the edge where the phone's own back swipe starts (px). */
+const EDGE = 20;
+/** After a pull has turned the card, this long (ms) the finger does not move it sideways yet: nobody has read it so soon. */
+const READ_MS = 300;
 
 /** A card that has been answered or skipped, on its way off the screen. The next one is already in use. */
 interface Leaving {
@@ -197,6 +157,9 @@ function LeavingCard({
 
 export default function Flashcards({ cards, setIds, isReview, persistKey, backTo }: StudyModeProps) {
   const { sets, toggleStar } = useAppData();
+  /** Set when this screen came out of the pile on Home. */
+  const layer = usePileLayer();
+  const active = layer?.active ?? true;
   const prefs = usePrefs();
   const { record } = useStudySession('flashcards', setIds, isReview);
   const front = prefs.flashcardFront;
@@ -256,16 +219,22 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
         }
       }
     }
-    return freshState(false);
+    const fresh = freshState(false);
+    // The card that was pulled out of the pile stays the first one, also when the rest is shuffled.
+    const first = layer?.first;
+    if (first && byId.has(first)) fresh.order = [first, ...fresh.order.filter((id) => id !== first)];
+    return fresh;
   });
-  const [flipped, setFlipped] = useState(false);
+  const turn = useTurn();
+  const { flipped, turning, reset: showFront, flip } = turn;
   const [showSettings, setShowSettings] = useState(false);
   const [showKeys, setShowKeys] = useState(false);
 
   const cardRef = useRef<HTMLDivElement>(null);
 
-  // Swipe gestures: drag right for "Know it", left for "Still learning"; a tap flips. The drag moves the
-  // card directly, without a React render per movement, so it stays under the finger.
+  // A finger on the card is about the card. Sideways answers: right for "Know it", left for "Still learning". Down or
+  // up turns it, and the same finger can then answer; a tap turns it too. Only where the page has more to show in that
+  // direction does it scroll instead. The drag moves the card directly, without a React render per movement.
   const sceneRef = useRef<HTMLDivElement>(null);
   const nextRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -277,18 +246,44 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
     y: number;
     /** Where the card was when it was taken hold of; not 0 if it was caught on its way back. */
     base: number;
-    axis: 'x' | 'y' | null;
+    /** 'over': it has been turned and the finger is still down. 'page': the browser scrolls. */
+    axis: 'x' | 'y' | 'over' | 'page' | null;
+    /** It began where the phone's back swipe begins. */
+    edge: boolean;
+    /** When and where a pull turned the card, and where the finger was when the card lay flat again. */
+    turnedAt: number;
+    turnedY: number;
+    rest: number;
     trail: { t: number; x: number }[];
     /** A second finger touched the card, so this is no flick. */
     second: boolean;
   } | null>(null);
   const suppressClick = useRef(false);
-  // A sideways swipe is taken from the browser. Chrome otherwise counts a quick one as scrolling, and the next tap
-  // only stops that: it gets no click, so the next card did not flip.
+  const scroller = (): HTMLElement => layer?.scroller() ?? document.documentElement;
+  /** Whether a finger that goes down or up turns the card. If not, the page has more to show and scrolls. */
+  const turns = (down: boolean): boolean => {
+    const page = scroller();
+    const r = cardRef.current!.getBoundingClientRect();
+    const { top, bottom } = sight();
+    if (down) return r.height <= bottom - top || r.top >= top - 40;
+    return page.scrollTop + page.clientHeight >= page.scrollHeight - 1;
+  };
+  /** The part of the screen below the bar at the top. */
+  const sight = () => ({
+    top: (cardRef.current!.closest('main')?.previousElementSibling as HTMLElement | null)?.offsetHeight ?? 0,
+    bottom: window.innerHeight,
+  });
+  const turnsRef = useRef(turns);
+  turnsRef.current = turns;
+  // What the card does is taken from the browser at the first movement; later it would be scrolling already. Chrome also
+  // counts a quick sideways swipe as scrolling, and the next tap only stops that: it gets no click and does not flip.
   const swipeArea = useCallback((el: HTMLDivElement) => {
     cardRef.current = el;
     const claim = (e: TouchEvent) => {
-      if (gesture.current?.axis === 'x' && e.cancelable) e.preventDefault();
+      const g = gesture.current;
+      if (!g || g.edge || !e.cancelable) return;
+      const [dx, dy] = [e.touches[0].clientX - g.x, e.touches[0].clientY - g.y];
+      if (g.axis ? g.axis !== 'page' : dy !== 0 && Math.abs(dy) >= Math.abs(dx) && turnsRef.current(dy > 0)) e.preventDefault();
     };
     el.addEventListener('touchmove', claim, { passive: false });
     return () => {
@@ -329,14 +324,60 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
   const current: StudyCard | undefined = byId.get(state.order[state.index]);
   const total = state.order.length;
 
+  // Until somebody has pulled a card over, the words below it say so, and the first card once tips by itself.
+  const [wantsOut, setWantsOut] = useState<string | null>(null); // the card that was pulled on although it was turned
+  const help = useMemo((): keyof typeof HELP => {
+    if (layer && wantsOut === current?.id) return 'back';
+    if (hintState('turn') !== 'used') return 'turn';
+    if (!layer || hintState('putBack') !== 'new') return 'swipe';
+    return 'back';
+  }, [current?.id, wantsOut, active]);
+  useEffect(() => {
+    if (active && help === 'back') setHint('putBack', 'shown');
+  }, [help, current?.id, active]);
+  useEffect(() => {
+    if (!active || !current || hintState('turn') !== 'new' || !window.matchMedia('(pointer: coarse)').matches) return;
+    const timer = setTimeout(() => {
+      if (document.hidden) return;
+      turn.show();
+      setHint('turn', 'shown');
+    }, 1100);
+    const stop = () => clearTimeout(timer);
+    window.addEventListener('pointerdown', stop);
+    window.addEventListener('keydown', stop);
+    return () => {
+      stop();
+      window.removeEventListener('pointerdown', stop);
+      window.removeEventListener('keydown', stop);
+    };
+  }, [current?.id, active]);
+
+  // The pile on Home shows the card that is on top here, and gets it back with its front up.
+  useLayoutEffect(() => layer?.onCard(state.finished ? null : (current?.id ?? null)), [current?.id, state.finished]);
+  useLayoutEffect(() => {
+    if (layer?.closing) turn.faceUp();
+  }, [layer?.closing]);
+
+  // Where the whole page fits on the screen there is nothing to scroll, so the browser need not wait to find out.
+  useEffect(() => {
+    const el = cardRef.current;
+    const main = el?.closest('main');
+    if (!el || !main) return;
+    const fit = () => (el.style.touchAction = scroller().scrollHeight <= scroller().clientHeight + 1 ? 'none' : '');
+    const sizes = new ResizeObserver(fit);
+    sizes.observe(main);
+    return () => sizes.disconnect();
+  }, [state.finished]);
+
   // The buttons are below the card, so after a long card the next one starts at its top again.
   useLayoutEffect(() => {
-    if (!cardRef.current || cardRef.current.getBoundingClientRect().top < 0) window.scrollTo(0, 0);
+    if (!cardRef.current || cardRef.current.getBoundingClientRect().top < 0) scroller().scrollTo(0, 0);
   }, [current?.id, state.finished]);
 
   /** Sends the card that shows now off the screen. The next one is live at once, so nobody waits for it. */
   const send = useCallback(
     (dir: -1 | 0 | 1, verdict: Leaving['verdict'], speed = 0) => {
+      turn.stopShowing();
       settle.current?.stop();
       const x = drag.current;
       drag.current = 0;
@@ -374,7 +415,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
         const id = state.order[state.index - 1];
         if (arrival.current) arrival.current = { from: 'side', dir: state.known.includes(id) ? 1 : -1 };
       }
-      setFlipped(false);
+      showFront();
       setState((s) => {
         const next = s.index + delta;
         if (next < 0) return s;
@@ -390,7 +431,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
       if (!current || performance.now() < swipedUntil.current) return;
       send(know ? 1 : -1, know ? 'yes' : 'no', speed);
       record(current, know);
-      setFlipped(false);
+      showFront();
       setState((s) => {
         const id = s.order[s.index];
         const known = know ? [...new Set([...s.known, id])] : s.known.filter((x) => x !== id);
@@ -406,8 +447,13 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
   const release = (cancelled: boolean, raw = 0) => {
     const g = gesture.current;
     gesture.current = null;
-    if (!g || g.axis !== 'x') return;
+    if (!g?.axis || g.axis === 'page') return;
     suppressClick.current = true;
+    if (g.axis === 'y') {
+      if (turn.letGo(cancelled)) setHint('turn', 'used');
+      return;
+    }
+    if (g.axis === 'over') return turn.give(0);
     const now = performance.now();
     const trail = g.trail.filter((p) => now - p.t < 90);
     const speed = trail.length > 1 && !g.second ? (trail[trail.length - 1].x - trail[0].x) / Math.max(8, now - trail[0].t) : 0;
@@ -428,7 +474,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
   };
 
   const studyLearningAgain = () => {
-    setFlipped(false);
+    showFront();
     setState((s) => ({
       ...s,
       order: buildOrder(s.learning),
@@ -441,14 +487,14 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
   };
 
   const restart = (starredOnly = state.starredOnly) => {
-    setFlipped(false);
+    showFront();
     setResumed(false);
     setState(freshState(starredOnly));
   };
 
   const reorder = (shuffleNext: boolean) => {
     setPrefs({ flashcardShuffle: shuffleNext });
-    setFlipped(false);
+    showFront();
     setState((s) => {
       const currentId = s.order[s.index];
       const rest = s.order.filter((id) => id !== currentId);
@@ -466,11 +512,11 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
-      if (state.finished) return;
+      if (state.finished || !active) return;
       const key = e.key.toLowerCase();
       if (key === ' ' || key === 'arrowup' || key === 'arrowdown') {
         e.preventDefault();
-        setFlipped((f) => !f);
+        flip();
       } else if (key === 'arrowright') {
         e.preventDefault();
         go(1);
@@ -489,7 +535,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go, mark, current, toggleStar, state.finished]);
+  }, [go, mark, flip, current, toggleStar, state.finished, active]);
 
   const leavingCards = leaving.map((l) => (
     <LeavingCard
@@ -508,7 +554,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
     const skipped = Math.max(0, total - knownCount - learningCount);
     return (
       <>
-      <Panel className="animate-pop p-6 text-center sm:p-10" data-testid="flashcards-summary">
+      <Panel data-part="above" className="animate-pop p-6 text-center sm:p-10" data-testid="flashcards-summary">
         <StreakCelebration />
         <h2 className="text-2xl font-semibold text-slate-900 dark:text-white">
           {total === 0 ? 'No cards to study' : learningCount === 0 && knownCount > 0 ? 'Nice work!' : 'Round complete'}
@@ -550,9 +596,9 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
               Restart {state.starredOnly ? 'starred cards' : 'all cards'}
             </Button>
           )}
-          <Link to={backTo} className={buttonClass('ghost')}>
+          <BackLink to={backTo} className={buttonClass('ghost')}>
             Done
-          </Link>
+          </BackLink>
         </div>
       </Panel>
       {leavingCards}
@@ -576,7 +622,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
         </div>
       )}
 
-      <div className="mb-3 flex items-center justify-between gap-3 text-sm">
+      <div data-part="above" className="mb-3 flex items-center justify-between gap-3 text-sm">
         <span className="font-medium text-slate-700 tabular-nums dark:text-slate-300" data-testid="flashcard-progress">
           <Roll value={state.index + 1} /> of {total}
           {state.round > 1 && <span className="ml-2 text-slate-500">Round {state.round}</span>}
@@ -586,7 +632,9 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
           <span className="text-success-700 dark:text-success-300"><Roll value={state.known.length} /> known</span>
         </span>
       </div>
-      <ProgressBar value={(state.index + 1) / total} size="sm" label="Card progress" />
+      <div data-part="above">
+        <ProgressBar value={(state.index + 1) / total} size="sm" label="Card progress" />
+      </div>
 
       <div
         ref={swipeArea}
@@ -598,31 +646,61 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
           }
           suppressClick.current = false;
           if (e.button !== 0) return;
+          turn.stopShowing();
           sceneRef.current?.getAnimations().forEach((a) => a.finish());
-          // A card on its way back can be caught again.
+          // A card on its way can be caught again, also halfway through a turn.
           const base = settle.current?.stop() ?? 0;
           settle.current = null;
           const caught = Math.abs(drag.current) > 4;
-          gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, base: caught ? base : 0, axis: caught ? 'x' : null, trail: [], second: false };
-          if (caught) e.currentTarget.setPointerCapture(e.pointerId);
+          const axis = caught ? 'x' : turn.catchIt(e.clientY) ? 'y' : null;
+          const edge = e.pointerType === 'touch' && (e.clientX < EDGE || e.clientX > window.innerWidth - EDGE);
+          gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, base: caught ? base : 0, axis, edge, turnedAt: 0, turnedY: 0, rest: 0, trail: [], second: false };
+          if (axis) e.currentTarget.setPointerCapture(e.pointerId);
           else if (drag.current) place(0);
         }}
         onPointerMove={(e) => {
           const g = gesture.current;
-          if (!g || g.id !== e.pointerId) return;
+          if (!g || g.id !== e.pointerId || g.axis === 'page') return;
+          const now = performance.now();
           const dx = e.clientX - g.x;
           const dy = e.clientY - g.y;
-          if (!g.axis && Math.hypot(dx, dy) > 10) {
-            g.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+          const sideways = Math.abs(dx) > Math.abs(dy);
+          if (g.axis === 'over') {
+            const early = now - g.turnedAt < READ_MS;
+            if (early) g.rest = e.clientY;
+            const far = Math.hypot(dx, dy) >= 10;
+            if (early || !far || !sideways) {
+              // Pulled on, the card gives a little. Sideways counts from where the finger last went down or up.
+              if (early || far) Object.assign(g, { x: e.clientX, y: e.clientY });
+              turn.give(e.clientY - g.rest);
+              // Who pulls on and on may want to go back: say how, and keep the card.
+              if (e.clientY - g.turnedY > 90) setWantsOut(current.id);
+              return;
+            }
+            turn.give(0);
+            g.axis = null;
+          }
+          if (!g.axis) {
+            if (Math.hypot(dx, dy) < 10) return;
+            if (g.edge) g.axis = 'page';
+            else if (sideways) g.axis = 'x';
+            else g.axis = e.pointerType !== 'touch' || turns(dy > 0) ? 'y' : 'page';
+            if (g.axis === 'page') return;
+            e.currentTarget.setPointerCapture(e.pointerId);
             if (g.axis === 'x') {
-              e.currentTarget.setPointerCapture(e.pointerId);
               setDragging(true);
               g.base -= Math.sign(dx) * 10; // starts from where it lies, without a jump
-            }
+            } else turn.take(g.y + Math.sign(dy) * 10, sight().top, sight().bottom);
           }
-          if (g.axis !== 'x') return;
+          if (g.axis === 'y') {
+            if (!turn.pull(e.clientY)) return;
+            setHint('turn', 'used');
+            if (flipped && e.clientY > g.y) setWantsOut(current.id);
+            Object.assign(g, { axis: 'over', turnedAt: now, turnedY: e.clientY, x: e.clientX, y: e.clientY, rest: e.clientY, base: 0, trail: [] });
+            return;
+          }
           const x = g.base + dx;
-          g.trail.push({ t: performance.now(), x });
+          g.trail.push({ t: now, x });
           if (g.trail.length > 12) g.trail.shift();
           place(x);
         }}
@@ -632,16 +710,21 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
         onPointerCancel={(e) => {
           if (gesture.current?.id === e.pointerId) release(true);
         }}
+        data-part="card"
         data-testid="flashcard-swipe"
       >
-        {dragging && next && (
+        {(dragging || turning) && next && (
           <div ref={nextRef} aria-hidden className={cn(CARD_CLASS, 'absolute inset-0 overflow-hidden will-change-transform')} style={PILE_STYLE}>
-            <Face card={next} side="front" front={front} starred={starredIds.has(next.id)} isReview={isReview} />
+            {/* While the card turns, what lies below it is not given away yet. */}
+            <div className={cn('flex flex-1 flex-col transition-opacity duration-150', !dragging && 'opacity-0')}>
+              <Face card={next} side="front" front={front} starred={starredIds.has(next.id)} isReview={isReview} />
+            </div>
           </div>
         )}
         <div key={current.id} ref={sceneRef} className="flip-scene relative z-[1]" style={CARD_STYLE}>
           <Verdict />
           <div
+            ref={turn.inner}
             role="button"
             tabIndex={0}
             aria-label={flipped ? `Showing ${front === 'term' ? 'definition' : 'term'}. Press to flip back.` : 'Press to reveal the answer'}
@@ -650,13 +733,13 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
                 suppressClick.current = false;
                 return;
               }
-              setFlipped((f) => !f);
+              flip();
             }}
             onKeyDown={(e) => {
               // Enter on the star inside the card belongs to the star.
               if (e.key === 'Enter' && e.target === e.currentTarget) {
                 e.preventDefault();
-                setFlipped((f) => !f);
+                flip();
               }
             }}
             data-testid="flashcard"
@@ -685,11 +768,9 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
           </div>
         </div>
       </div>
-      <p className="mt-2 hidden text-center text-xs text-slate-500 pointer-coarse:block dark:text-slate-400">
-        Swipe right if you know it, left if you are still learning.
-      </p>
+      <CardHelp show={help} />
 
-      <div className="mt-5 grid grid-cols-2 gap-3">
+      <div data-part="below" className="mt-5 grid grid-cols-2 gap-3">
         <Button
           variant="learning"
           size="lg"
@@ -710,7 +791,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
         </Button>
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-2">
+      <div data-part="below" className="mt-4 flex items-center justify-between gap-2">
         <Button variant="ghost" onClick={() => go(-1)} disabled={state.index === 0} icon={<ArrowLeft className="size-4" />} aria-label="Previous card">
           <span className="hidden sm:inline">Previous</span>
         </Button>
@@ -749,7 +830,7 @@ export default function Flashcards({ cards, setIds, isReview, persistKey, backTo
               size="sm"
               value={front}
               onChange={(v) => {
-                setFlipped(false);
+                showFront();
                 setPrefs({ flashcardFront: v });
               }}
               options={[

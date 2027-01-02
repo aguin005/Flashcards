@@ -214,7 +214,7 @@ export function StorageBanner() {
 export function AppLayout() {
   const { ready } = useAppData();
   return (
-    <div className="min-h-dvh">
+    <div data-app className="min-h-dvh">
       <a
         href="#main"
         onClick={(e) => {

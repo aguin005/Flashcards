@@ -85,7 +85,7 @@ export function installGlass(): void {
     requestFrame();
   });
 
-  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('scroll', onScroll, { passive: true, capture: true }); // also a screen that scrolls by itself
   window.addEventListener('resize', onScroll, { passive: true });
   window.addEventListener('hashchange', () => scheduleSample(true));
   window.addEventListener('pointermove', onPointerMove, { passive: true });

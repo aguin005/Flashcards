@@ -138,3 +138,25 @@ export async function overflowingElements(page: Page): Promise<string[]> {
     return out;
   });
 }
+
+/** A real finger, as the browser sees it: it can scroll the page, and the page can take a movement from it. */
+export async function realFinger(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', at?: [number, number]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
+  let place: [number, number] = [0, 0];
+  return {
+    down: (x: number, y: number) => send('touchStart', (place = [x, y])),
+    /** Moves by this much in about `ms`. */
+    move: async (dx: number, dy: number, ms = 200) => {
+      const [x, y] = place;
+      const steps = Math.max(2, Math.round(ms / 16));
+      for (let i = 1; i <= steps; i++) {
+        await send('touchMove', (place = [x + (dx * i) / steps, y + (dy * i) / steps]));
+        await page.waitForTimeout(16);
+      }
+    },
+    up: () => send('touchEnd'),
+    cancel: () => send('touchCancel'),
+  };
+}

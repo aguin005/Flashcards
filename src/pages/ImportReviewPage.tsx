@@ -617,8 +617,11 @@ export default function ImportReviewPage() {
         )}
       </Panel>
 
+      {/* The bar leaves its space behind: a shorter page would move the Save button away from under a finger. */}
+      {entries.length > 0 && savePanelVisible && <div key="space" aria-hidden className="mt-4 h-12" />}
       {entries.length > 0 && !savePanelVisible && (
         <div
+          key="bar"
           data-chrome
           className="glass-rise sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 mt-4 flex items-center justify-end gap-2 lg:bottom-4"
         >

@@ -33,7 +33,7 @@ test.describe('Mobile layout', () => {
     const card = page.getByTestId('flashcard');
     const progress = page.getByTestId('flashcard-progress');
     await expect(progress).toHaveText('1 of 4');
-    await expect(page.getByText('Swipe right if you know it')).toBeVisible();
+    await expect(page.getByText('then right if you know it, left if not')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Keyboard shortcuts' })).toBeHidden();
 
     await card.tap();
@@ -60,7 +60,8 @@ test.describe('Mobile layout', () => {
     await expect(page.getByText('1 learning')).toBeVisible();
     await expect(page.getByText('1 known')).toBeVisible();
 
-    await swipe(0, 150); // vertical drags scroll the page instead
+    await swipe(0, 150); // a pull turns the card and marks nothing
+    await expect(card).toHaveAttribute('data-flipped', 'true');
     await expect(progress).toHaveText('3 of 4');
   });
 
@@ -83,6 +84,14 @@ test.describe('Mobile layout', () => {
     await page.evaluate(() => window.scrollTo(0, 1500));
     const sticky = page.getByTestId('save-set-sticky');
     await expect(sticky).toBeVisible();
+
+    // It goes when the Save panel is in sight, and the page keeps its length, so the Save button stays under the finger.
+    const length = () => page.evaluate(() => document.documentElement.scrollHeight);
+    const withBar = await length();
+    await page.evaluate(() => window.scrollTo(0, 99_999));
+    await expect(sticky).toHaveCount(0);
+    expect(await length()).toBe(withBar);
+    await page.evaluate(() => window.scrollTo(0, 1500));
     await sticky.tap();
     await expect(page).toHaveURL(/#\/sets\/s_/);
 

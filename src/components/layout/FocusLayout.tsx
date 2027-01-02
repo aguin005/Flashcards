@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, NavLink, useLocation, type LinkProps } from 'react-router-dom';
+import { NavLink, useLocation, type LinkProps } from 'react-router-dom';
 import { Layers, ListChecks, Maximize2, Minimize2, PenLine, Puzzle, X } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { cn } from '../../lib/utils';
 import { Droplet, Glass, glassClass, useGlass } from '../glass/Glass';
+import { BackLink } from '../../features/pile/BackLink';
+import { usePileLayer } from '../../features/pile/layer';
 
 const MODES = [
   { mode: 'flashcards', label: 'Flashcards', icon: Layers },
@@ -20,15 +22,16 @@ export function toggleFullscreen() {
   else void document.documentElement.requestFullscreen?.().catch(() => undefined);
 }
 
-/** A round glass button that links somewhere. */
+/** A round glass button that leaves the screen. */
 function GlassLink({ className, ...rest }: LinkProps) {
   const ref = useGlass<HTMLAnchorElement>({ adaptive: true });
-  return <Link ref={ref} className={glassClass('regular', className as string)} {...rest} />;
+  return <BackLink ref={ref} className={glassClass('regular', className as string)} {...rest} />;
 }
 
 /** Distraction-free layout for study modes: no sidebar, just the essentials. */
 export function FocusLayout({ title, backTo, children }: { title: string; backTo: string; children: ReactNode }) {
-  const { pathname, search } = useLocation();
+  const { pathname, search, state } = useLocation();
+  const layer = usePileLayer();
   const [isFullscreen, setIsFullscreen] = useState(Boolean(document.fullscreenElement));
 
   useEffect(() => {
@@ -43,6 +46,9 @@ export function FocusLayout({ title, backTo, children }: { title: string; backTo
       <NavLink
         key={mode}
         to={`/study/${mode}${search}`}
+        // Another mode is a page of its own, which still leads back to Home if that is where the round began.
+        state={layer ? { from: '/' } : state}
+        onClick={(e) => layer && pathname === `/study/${mode}` && e.preventDefault()}
         className={({ isActive }) =>
           cn(
             'glass-item relative z-[1] flex items-center justify-center rounded-full font-medium',
@@ -57,8 +63,8 @@ export function FocusLayout({ title, backTo, children }: { title: string; backTo
     ));
 
   return (
-    <div className="flex min-h-dvh flex-col bg-slate-50 dark:bg-slate-950">
-      <header data-chrome className="sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
+    <div className={cn('flex flex-col', layer ? 'min-h-full' : 'min-h-dvh bg-slate-50 dark:bg-slate-950')}>
+      <header data-chrome data-part="above" className="sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
         <div aria-hidden className="scroll-edge scroll-edge-top" />
         <div className="relative mx-auto flex h-16 max-w-5xl items-center gap-2 px-3 sm:px-6">
           <GlassLink

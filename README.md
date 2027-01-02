@@ -31,7 +31,7 @@ Everything happens on your device. There is no account to create, no subscriptio
 - Scanned PDFs work too, with optional text recognition (English).
 
 **Study four ways**
-- **Flashcards:** tap to flip, swipe right if you know it, swipe left if you are still learning.
+- **Flashcards:** pull a card down to turn it, then right if you know it or left if you are still learning, all in one movement. A tap flips it too.
 - **Multiple choice:** instant feedback, then retry the questions you missed.
 - **Written recall:** type the answer. Likely typos are marked "close", and you decide whether they count.
 - **Match:** pair terms with definitions against the clock and beat your best time.
@@ -149,6 +149,7 @@ tap the **≡** menu, then **Add page to → Home screen**.
 
 **Study sets**
 - Create, edit, rename, duplicate, and delete sets; add and delete cards; paste terms (tab, colon, or dash separated).
+- Add cards right on the page of a set: the first row of the list is an empty card. Return moves from the term to the meaning and then adds the card at the top, with the next empty row ready. Pasted lines become cards in one step, each step has an Undo, a card that is there already is not added twice, and a half-written card is kept until you come back.
 - Unsaved edits are kept when you leave the editor or the page reloads, until you save or cancel.
 - **Copy terms** copies a whole set to the clipboard as tab-separated lines, ready to paste into a spreadsheet, Quizlet, Anki, or the Paste text tab.
 - Title, class or subject, description, optional examples, accepted alternate answers, source page, and starred status per card.
@@ -157,7 +158,7 @@ tap the **≡** menu, then **Add page to → Home screen**.
 - Open the stored source PDF at a card's page (when you keep a copy of the PDF).
 
 **Study modes** (full-screen, distraction-free layout)
-- **Flashcards:** flip with a tap, click, or Space; on phones, swipe right for Know it and left for Still learning; previous/next, keyboard shortcuts, shuffle, term or definition first, Know it / Still learning, repeat still-learning cards, starred-only, and resume where you left off.
+- **Flashcards:** flip with a tap, click, or Space; or pull the card down to turn it under your finger, then right for Know it or left for Still learning without letting go (a card longer than the screen scrolls until its top is in sight); a swipe without turning works too; previous/next, keyboard shortcuts, shuffle, term or definition first, Know it / Still learning, repeat still-learning cards, starred-only, and resume where you left off.
 - **Multiple choice:** definition-to-term and term-to-definition questions with four options (fewer for small sets), distractors taken only from other cards, exactly one correct answer, instant feedback with explanation, score and percentage, missed-question review, retry missed, question count, and all or difficult cards.
 - **Written recall:** type the term or the definition; Enter to submit; case, spacing, and punctuation are ignored; stored alternates accepted; likely typos and partial definitions are marked "close" and you decide; you can override any grade.
 - **Match:** pair terms with definitions in rounds of 4, 6, or 8; mistakes and time are tracked; best times are remembered.
@@ -166,6 +167,7 @@ tap the **≡** menu, then **Add page to → Home screen**.
 - Leitner boxes: New, Learning, Developing, Familiar, Mastered. Correct answers push the next review further out (1, 3, 7, then 16+ days); a miss brings a card back in 10 minutes. A card is only promoted when it is due, so it cannot become Mastered in one sitting.
 - Review Due page with counts for now, later today, tomorrow, and the next 7 days.
 - Dashboard with your streak, review due, daily goal, recently studied sets, and an Upload PDF button.
+- The due cards lie in a pile on the Dashboard. Pull the top one up and it grows into the study screen; pull down above the card, press X, or go back, and it returns to the pile with the new number. "Review now" opens it the same way.
 - Progress page with total sets, cards, cards studied, mastered, cards needing review, overall accuracy, current and longest streak, cards reviewed per day (7 or 30 days, chart or table), mastery by set, recent sessions, and the most frequently missed terms. Every number is computed from your saved activity.
 
 **Streaks** (the flame at the top of every page, the Streak card on the Dashboard, or `#/streak`)
@@ -264,7 +266,7 @@ The app uses hash-based URLs (for example `/Flashcards/#/sets`), so refreshing a
 ## Testing
 
 - **Unit tests** (`tests/unit`): liquid glass (every glass text color keeps at least 4.5:1 contrast over the worst backdrop that can pick its tone, solid surfaces reach 7:1, tone picking, the lens displacement map, spring curves), streaks (freezes, winning a streak back, milestones), paste formats (auto, tab, CSV, custom, blocks), vocabulary extraction rules, PDF line reconstruction, the real fixture PDFs run through PDF.js, quiz generation (unique options, exactly one correct answer, fewer options for small sets), written-answer grading, the Leitner schedule (no one-sitting mastery), matching rounds, statistics, and JSON/CSV export and import.
-- **End-to-end tests** (`tests/e2e`): streaks with a simulated clock (the daily celebration, a freeze covering a missed day, and winning a streak back over two days), paste import (clipboard button, .csv file, Ctrl+V), Copy terms, upload and edit extracted vocabulary, save and reload, every PDF error case, password unlock, OCR, flashcards (flip, navigate, resume, repeat), quiz with retry, written recall with overrides, matching, spaced repetition with a simulated clock, progress statistics, set editing, duplicate, delete, JSON/CSV export and re-import, full backup/clear/restore, theme persistence, and on a phone-sized screen: liquid glass (tab bar label and search contrast measured from rendered pixels over busy text in light and dark mode and over the welcome banner, clear glass over the banner, the tab bar collapsing and expanding, lensing and the droplet in Chromium, Reduce transparency, increased contrast, and menus staying on screen and clear of the tab bar), navigation without sideways scrolling, every screen fitting a 320px phone with long words and links (measured element by element), equal study tabs and choice buttons, no zoom out, flashcard swipes, 16px text fields, the sticky Save bar, and the install manifest and icons. Design polish checks: the due and overdue wording, small text at 4.5:1 contrast or better on every main screen, focus rings on the answer box and chart, the link preview tags and image, the phone streak card starting every block on one edge, and import filters on one line at 320px.
+- **End-to-end tests** (`tests/e2e`): streaks with a simulated clock (the daily celebration, a freeze covering a missed day, and winning a streak back over two days), paste import (clipboard button, .csv file, Ctrl+V), Copy terms, upload and edit extracted vocabulary, save and reload, every PDF error case, password unlock, OCR, flashcards (flip, navigate, resume, repeat), quiz with retry, written recall with overrides, matching, spaced repetition with a simulated clock, progress statistics, set editing, duplicate, delete, JSON/CSV export and re-import, full backup/clear/restore, theme persistence, and on a phone-sized screen: liquid glass (tab bar label and search contrast measured from rendered pixels over busy text in light and dark mode and over the welcome banner, clear glass over the banner, the tab bar collapsing and expanding, lensing and the droplet in Chromium, Reduce transparency, increased contrast, and menus staying on screen and clear of the tab bar), navigation without sideways scrolling, every screen fitting a 320px phone with long words and links (measured element by element), equal study tabs and choice buttons, no zoom out, flashcard swipes, pulling a card over and answering with the same finger, writing cards on the empty row of a set (Return, Undo, pasted lists, duplicates, half-written cards, phone and Japanese keyboards, sorted and filtered lists, a full disk), pulling a due card out of the pile on Home and putting it back (also let go early, caught midway, interrupted, and next to scrolling), 16px text fields, the sticky Save bar, and the install manifest and icons. Design polish checks: the due and overdue wording, small text at 4.5:1 contrast or better on every main screen, focus rings on the answer box and chart, the link preview tags and image, the phone streak card starting every block on one edge, and import filters on one line at 320px.
 - App icons in `public/icons` are generated with `node scripts/make-icons.mjs`.
 - The link preview image `public/og.png` (1200×630) is generated with `node scripts/make-og-image.mjs`.
 - Test PDFs live in `tests/fixtures`. Regenerate them with `node scripts/make-fixtures.mjs`, `python3 scripts/encrypt-fixture.py` (needs `pip install pypdf`), and `node scripts/make-scanned-fixture.mjs`.
@@ -278,8 +280,9 @@ src/
   features/
     pdf-import/    dropzone, paste panel, review rows, OCR
     flashcards/  quiz/  written/  matching/   study modes
+    pile/          the due cards on Home and the study screen that grows out of them
     progress/      activity chart
-    sets/          JSON/CSV transfer helpers
+    sets/          the empty row for new cards, unsaved edits, JSON/CSV transfer helpers
     streak/        streak card, celebration, header flame, week strip
     study-shared/  setup controls and results screen shared by quiz and written
   hooks/           study session recording
@@ -294,6 +297,7 @@ src/
     db.ts                    IndexedDB (with in-memory fallback)
     storage.ts               localStorage preferences
     install.ts               add-to-home-screen support
+    hints.ts                 which gestures have shown themselves already
   pages/           one file per route
   state/           app data provider (sets, progress, sessions)
   types/
