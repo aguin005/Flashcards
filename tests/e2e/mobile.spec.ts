@@ -84,6 +84,14 @@ test.describe('Mobile layout', () => {
     await page.evaluate(() => window.scrollTo(0, 1500));
     const sticky = page.getByTestId('save-set-sticky');
     await expect(sticky).toBeVisible();
+
+    // It goes when the Save panel is in sight, and the page keeps its length, so the Save button stays under the finger.
+    const length = () => page.evaluate(() => document.documentElement.scrollHeight);
+    const withBar = await length();
+    await page.evaluate(() => window.scrollTo(0, 99_999));
+    await expect(sticky).toHaveCount(0);
+    expect(await length()).toBe(withBar);
+    await page.evaluate(() => window.scrollTo(0, 1500));
     await sticky.tap();
     await expect(page).toHaveURL(/#\/sets\/s_/);
 
